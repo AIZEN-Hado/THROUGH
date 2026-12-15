@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-labelledby="title description">
+  <title id="title">THROUGH — Coming soon</title>
+  <desc id="description">Evidence-based technical interviews. A lime trace branches through a dark grid and rejoins at a verified checkpoint.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1200" y2="460" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#111918"/>
+      <stop offset="1" stop-color="#172522"/>
+    </linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0v36" fill="none" stroke="#7A9B8C" stroke-opacity=".2"/>
+    </pattern>
+    <linearGradient id="gridFade" x1="555" y1="0" x2="1000" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <mask id="gridMask">
+      <rect x="555" width="645" height="460" fill="url(#gridFade)"/>
+    </mask>
+    <clipPath id="card">
+      <rect x="1" y="1" width="1198" height="458" rx="28"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <rect width="1200" height="460" fill="url(#background)"/>
+    <rect x="555" width="645" height="460" fill="url(#grid)" mask="url(#gridMask)"/>
+    <path d="M675 236h79l76-90h84l75 90h91M754 236l76 90h84l75-90" fill="none" stroke="#638276" stroke-width="2" stroke-dasharray="5 9" stroke-linecap="round"/>
+    <path d="M675 236h79l76-90h84l75 90h91" fill="none" stroke="#C9F77D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#172522" stroke="#C9F77D" stroke-width="2.5">
+      <circle cx="675" cy="236" r="6"/>
+      <circle cx="754" cy="236" r="7"/>
+      <circle cx="830" cy="146" r="6"/>
+      <circle cx="914" cy="146" r="6"/>
+      <circle cx="989" cy="236" r="7"/>
+    </g>
+    <circle cx="1080" cy="236" r="25" fill="#C9F77D" fill-opacity=".14"/>
+    <circle cx="1080" cy="236" r="16" fill="#C9F77D"/>
+    <path d="m1074 236 4 4 8-8" fill="none" stroke="#14201A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <g font-family="Arial, Helvetica, sans-serif">
+      <text x="72" y="138" fill="#C9F77D" font-size="17" font-weight="700" letter-spacing="4">COMING SOON</text>
+      <text x="64" y="251" fill="#F2F7F1" font-size="104" font-weight="700" letter-spacing="-6">THROUGH</text>
+      <text x="72" y="307" fill="#C4D2CC" font-size="29">Evidence-based technical interviews.</text>
+    </g>
+  </g>
+  <rect x="1" y="1" width="1198" height="458" rx="28" fill="none" stroke="#40594F" stroke-width="2"/>
+</svg>

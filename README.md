@@ -1,5 +1,7 @@
 # THROUGH
 
+![THROUGH — Coming soon](assets/coming-soon.svg)
+
 THROUGH is a work-sample interview platform. Candidates explain a technical decision, work through a simulated incident, and respond when new evidence changes the situation. Reviewers see the exact work behind each rubric rating.
 
 The first release is a four-day, two-person build for an invited demo or research pilot with synthetic data. The demo includes a theory question, a browser-based coding exercise, an evidence-linked review, and an interviewer-led verification on a fresh example.
