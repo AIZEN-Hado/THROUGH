@@ -2,6 +2,7 @@
 
 ## Required demo checks
 
+- Follow the [Cloudflare deployment runbook](DEPLOYMENT.md). Run the browser flow against both the OpenNext preview and the hosted staging Worker with the configured staging Auth redirect.
 - Run a clean install from the lockfile, lint, typecheck, unit and integration tests, a production build, and the Playwright demo test. Add exact commands and setup prerequisites to the README when the scaffold lands.
 - Start the application with synthetic seed data, one reviewer and two candidate accounts. Reviewer creates an invite. The invited candidate completes theory, triage, consequence, and coding, then refreshes after a submission.
 - Test each mitigation path and its shared coding checkpoint. Confirm future prompts and reviewer material are absent from candidate responses and client bundles.
@@ -13,7 +14,7 @@
 
 ## Release and reset
 
-Use the same migration and fixture versions locally and on the demo deployment. Record the commit, target, verification date, and known limitations. Seed the demo before rehearsal. Revoke unused invites and reset only the explicitly designated demo data between events. Make the repository owner responsible for the retention window and destruction approval before enrolling real participants.
+Use the same migration and fixture versions locally and on the demo deployment. Record the commit, Worker version, database migration, target, verification date, and known limitations. Seed the demo before rehearsal. Revoke unused invites and reset only the explicitly designated demo data between events. Make the repository owner responsible for the retention window and destruction approval before enrolling real participants.
 
 ## Research after the four-day build
 

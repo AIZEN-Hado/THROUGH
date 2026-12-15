@@ -2,7 +2,7 @@
 
 ## Stack
 
-Use a single Next.js App Router project with TypeScript, React, Tailwind, and Zod. Use Supabase Auth with an email sign-in flow and PostgreSQL for durable state. Use versioned SQL migrations and Postgres functions for operations that must commit together. Use Vitest for fixtures and logic and Playwright for browser checks. Develop against local Supabase or a shared development project containing synthetic data. Deploy the demo only after environment and visibility are agreed.
+Use a single Next.js App Router project with TypeScript, React, Tailwind, and Zod. Use Supabase Auth with an email sign-in flow and PostgreSQL for durable state. Use versioned SQL migrations and Postgres functions for operations that must commit together. Use Vitest for fixtures and logic and Playwright for browser checks. Develop against local Supabase or a shared development project containing synthetic data. Deploy the pilot on Cloudflare Workers via the OpenNext adapter, using a dedicated staging Supabase project. Use the Supabase HTTPS APIs from the Worker. Follow the [deployment and production plan](DEPLOYMENT.md).
 
 A single web application keeps the team on one deployment and shared types. The incident engine uses a versioned decision table with deterministic transitions. Candidate and reviewer interfaces use a shared contract. Limit the first coding exercise to JavaScript with a disposable, sandboxed browser execution context.
 
@@ -19,7 +19,7 @@ A single web application keeps the team on one deployment and shared types. The 
 - `session_events` stores ordered decisions, predictions, artifact references, scenario consequences, submissions, and commit receipts. Unique keys protect event sequence and action idempotency. Enforce ownership server-side.
 - `reviews` stores rubric version, criterion ratings, evidence event IDs, and follow-up outcome. The server checks evidence references belong to the reviewed session.
 
-Keep tables in a private schema accessed through server-only operations. Verify the authenticated user on each request. Apply candidate ownership and assigned-reviewer checks inside server operations. Keep scenario source and future branches behind server-only module boundaries. Use non-cacheable authenticated responses, exact-origin checks for cookie-authenticated writes, input size bounds, and sanitized logs. Never log invite tokens or answer bodies. Disable third-party telemetry on invite landing pages and replace the token URL after redemption.
+Keep transactional tables in a private schema. Expose a narrow set of RPC functions callable only by the Worker service role. Explicitly revoke function execution from public, anonymous, and authenticated client roles, use invoker privileges where possible, and fix the search path. Verify the authenticated user on each request, derive the actor ID from verified claims, and apply ownership and assigned-reviewer checks inside each RPC. Keep scenario source and future branches behind server-only module boundaries. Use non-cacheable authenticated responses, exact-origin checks for cookie-authenticated writes, input size bounds, and sanitized logs. Never log invite tokens or answer bodies. Disable third-party telemetry on invite landing pages and replace the token URL after redemption.
 
 ## State and endpoints
 

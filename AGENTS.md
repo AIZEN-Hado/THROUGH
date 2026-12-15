@@ -8,4 +8,5 @@ Claude and Codex should both read this file and the four-day plan first. Keep hu
 - Keep all fixtures synthetic and original. Use placeholders in example environment files. Keep secrets, credentials, camera media, production logs, and real candidate data outside Git.
 - Treat browser results as practice feedback. Persist predictions and decisions on the server before revealing consequences. Only the server evaluates authorization, accepted steps, and review references.
 - Hiring rubric items use observable work. Camera preflight stays local and optional. Keep applications and metrics free of gaze, emotion, confidence-from-video, and automated misconduct scores.
+- Treat Cloudflare Workers as the deployment runtime. Test the app with the OpenNext preview early. Follow [the deployment runbook](docs/DEPLOYMENT.md) and keep staging isolated from production.
 - Run the release checks before merging. Report what ran and what was exercised with fixtures.
