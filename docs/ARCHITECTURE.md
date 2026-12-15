@@ -46,3 +46,25 @@ In one Convex mutation, check ownership, read the session document, and look up 
 Create a disposable iframe with only `allow-scripts`, a restrictive Content Security Policy, and an embedded dedicated worker for the public examples. Require a hard worker deadline, bounded inputs and output, verify the iframe message source and a per-run nonce, and dispose of the context at completion or timeout. Keep ambient network, credentials, origin storage access, and all review data outside the execution context. If isolation is incomplete on Day 3, use an editor with prepared example traces and human review. The browser's example status is self-reported feedback. The authoritative review artifacts are the submitted code and recorded reasoning.
 
 Camera preflight uses local preview only, releases tracks on exit, and offers a camera-free path. The reviewer can verify the candidate's reasoning in an existing call while using the replay and recording notes in THROUGH.
+
+## Module boundaries
+
+```mermaid
+flowchart LR
+    Browser["Candidate and reviewer UI"] --> Worker["Next.js routes on Cloudflare"]
+    Browser --> Clerk["Clerk hosted sign-in"]
+    Worker --> Clerk
+    Worker --> Convex["Convex public functions"]
+    Browser --> Contract["Shared validation and view types"]
+    Worker --> Contract
+    Convex --> Contract
+    Convex --> Engine["Server-only scenario and rules"]
+    Convex --> Storage["Indexed Convex tables"]
+    Engine --> Contract
+```
+
+The shared contract imports only Zod. The scenario and transition rules are pure. Convex adapters own storage, authorization, rate limits and transactional commits. The HTTP adapter translates Clerk tokens, streams bounded JSON and maps safe errors. UI calls HTTP using shared view types. Inner layers have no imports from HTTP or UI.
+
+The pilot uses prepared authored examples in place of code execution. Verification and reviewer-only fixtures stay server-side. The audio route returns a private, generic 404 while narration is disabled. An invite URL uses a fragment so the initial request carries no token. The browser keeps it in same-tab session storage across sign-in and clears it after redemption.
+
+Failed writes use 403 for rejected origins, 413 for body size, 415 for content type, and 429 for exhausted write budgets. Transport failures use 503. Reviewer lists are bounded to 50 recent assignments for the pilot. Action and review evidence sets are bounded by the single fixture and its committed events.
