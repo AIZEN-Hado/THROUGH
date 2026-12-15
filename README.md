@@ -10,10 +10,10 @@ The first release is a four-day, two-person build for an invited demo or researc
 2. Agree on the [technical contract](docs/ARCHITECTURE.md) before splitting work.
 3. Build the [checkout incident and rubric](docs/ASSESSMENT.md).
 4. Follow the [four-day plan](docs/PLAN.md) and [release checks](docs/VERIFICATION.md).
-5. Set up [Cloudflare deployment and production readiness](docs/DEPLOYMENT.md).
+5. Set up [Cloudflare deployment and production readiness](docs/DEPLOYMENT.md). Review the [voice and semantic search plan](docs/VOICE-AND-SEARCH.md).
 6. Give both coding agents [AGENTS.md](AGENTS.md) as their shared repository instructions.
 
-Cloudflare Workers hosts the app. Supabase provides Auth and PostgreSQL. Runpod is reserved for optional asynchronous GPU work.
+Cloudflare Workers hosts the app. Convex owns backend state and functions. Clerk provides sign-in. ElevenLabs narrates opt-in prompts, with text available throughout. Convex vector search can support an expanded scenario library. Runpod remains available for optional asynchronous GPU work.
 
 ## Provenance
 
