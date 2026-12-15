@@ -1,0 +1,15 @@
+
+node_modules/
+.next/
+.open-next/
+.wrangler/
+.convex/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+.env.local

@@ -1,0 +1,12 @@
+pnpm-lock.yaml
+next-env.d.ts
+convex/_generated
+.next
+.open-next
+.wrangler
+playwright-report
+test-results
+assets
+.agents
+.codex
+.aws

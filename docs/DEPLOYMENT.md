@@ -18,12 +18,12 @@ Deploy configuration and accounts are created during implementation. Keep separa
 
 ## Scale based on measured constraints
 
-| Need | Default | When to expand |
-| --- | --- | --- |
-| Concurrent interview sessions | Stateless Workers, indexed Convex reads, and one short Convex mutation per submitted action. Use bounded requests and pagination for reviewer lists. | Inspect Convex function latency, data scanned, optimistic-concurrency conflicts, and Worker errors. Fix unbounded reads or hot documents before increasing capacity. |
-| Burst processing | Keep uploads, exports, and inference out of the candidate request path. | Introduce Cloudflare Queues for asynchronous workloads. Assume duplicate delivery. Use job keys, bounded retries, and a dead-letter queue with alerting and a replay runbook. |
-| Larger artifacts | Store bounded text and metadata in Convex. Serve authored clips from a private R2 binding if narration is enabled. | Add private R2 for large exports or explicitly approved media. Store access-checked references in Convex, use expiring links, and apply lifecycle deletion. |
-| Live collaborative editing | Keep the pilot on committed turns, a normal HTTP API, and an existing meeting tool. | Evaluate Durable Objects and WebSockets if real-time shared state becomes a product requirement. Convex remains authoritative for committed assessment history. |
+| Need                          | Default                                                                                                                                              | When to expand                                                                                                                                                                |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Concurrent interview sessions | Stateless Workers, indexed Convex reads, and one short Convex mutation per submitted action. Use bounded requests and pagination for reviewer lists. | Inspect Convex function latency, data scanned, optimistic-concurrency conflicts, and Worker errors. Fix unbounded reads or hot documents before increasing capacity.          |
+| Burst processing              | Keep uploads, exports, and inference out of the candidate request path.                                                                              | Introduce Cloudflare Queues for asynchronous workloads. Assume duplicate delivery. Use job keys, bounded retries, and a dead-letter queue with alerting and a replay runbook. |
+| Larger artifacts              | Store bounded text and metadata in Convex. Serve authored clips from a private R2 binding if narration is enabled.                                   | Add private R2 for large exports or explicitly approved media. Store access-checked references in Convex, use expiring links, and apply lifecycle deletion.                   |
+| Live collaborative editing    | Keep the pilot on committed turns, a normal HTTP API, and an existing meeting tool.                                                                  | Evaluate Durable Objects and WebSockets if real-time shared state becomes a product requirement. Convex remains authoritative for committed assessment history.               |
 
 - [Convex deployment environments](https://docs.convex.dev/production/multiple-deployments)
 - [Convex backup and restore](https://docs.convex.dev/database/backup-restore)
