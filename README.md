@@ -1,6 +1,6 @@
 # THROUGH
 
-THROUGH is an invited work sample for backend engineering interviews. A candidate investigates a simulated checkout incident, commits a decision, adapts to the consequence, and submits a JavaScript change. The assigned reviewer cites committed work against a rubric and records a separate follow-up.
+THROUGH is an interview platform for any role. This pilot starts with an invited backend engineering work sample. A candidate investigates a simulated checkout incident, commits a decision, adapts to the consequence, and submits a JavaScript change. The assigned reviewer cites committed work against a rubric and records a separate follow-up.
 
 The release scope is a synthetic pilot. See the [requirements](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), and [implementation status](PLAN.md).
 

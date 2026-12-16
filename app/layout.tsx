@@ -9,7 +9,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "THROUGH",
-  description: "A work-sample interview for backend engineers.",
+  description: "An interview platform for evaluating candidate work.",
 };
 
 export default async function RootLayout({
