@@ -63,7 +63,7 @@ flowchart LR
     Engine --> Contract
 ```
 
-The shared contract imports only Zod. The scenario and transition rules are pure. Convex adapters own storage, authorization, rate limits and transactional commits. The HTTP adapter translates Clerk tokens, streams bounded JSON and maps safe errors. UI calls HTTP using shared view types. Inner layers have no imports from HTTP or UI.
+The shared contract imports only Zod. The scenario and transition rules are pure. Convex adapters own storage, authorization, rate limits and transactional commits. The HTTP adapter authenticates the incoming request with Clerk, obtains a Convex JWT, streams bounded JSON, and maps safe errors. UI calls HTTP using shared view types. Inner layers have no imports from HTTP or UI.
 
 The pilot uses prepared authored examples in place of code execution. Verification and reviewer-only fixtures stay server-side. The audio route returns a private, generic 404 while narration is disabled. An invite URL uses a fragment so the initial request carries no token. The browser keeps it in same-tab session storage across sign-in and clears it after redemption.
 

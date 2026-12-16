@@ -16,7 +16,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check . --log-level warn",
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit && tsc --project convex/tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "audit": "pnpm audit --audit-level high",

@@ -48,3 +48,18 @@ When a workload is approved, write a durable job and outbox record in the same C
 Start with zero minimum workers for offline jobs and a worker cap and timeout matched to the measured workload. Store provider credentials in Worker secrets. Send only approved inputs, use short-lived access where needed, and keep Runpod away from database credentials and tenant-wide storage access. Benchmark quality, latency, and cost on representative synthetic fixtures before committing to an endpoint.
 
 - [Runpod asynchronous requests, status, and result retention](https://docs.runpod.io/serverless/endpoints/send-requests)
+
+## GitHub environments and release commands
+
+1. In GitHub, create protected environments named `staging` and `production`. Restrict deployments to `main` and require owner approval for the production environment. In branch protection or a ruleset, require `CI / release-checks` before merging to `main`.
+2. Set environment variables `APP_ORIGIN`, `CONVEX_URL`, `CLERK_JWT_ISSUER_DOMAIN`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, and `CLOUDFLARE_ACCOUNT_ID`. Use the exact HTTPS origin with no trailing slash. Use separate Convex projects and Clerk instances. Configure the `convex` JWT template as specified in the README.
+3. Set environment secrets `CONVEX_DEPLOY_KEY`, `CLERK_SECRET_KEY`, and `CLOUDFLARE_API_TOKEN`. Generate a Convex deployment key for that target. Scope the Cloudflare token to the target account and Workers Scripts edit permission. Configure DNS separately if required.
+4. Run **Deploy THROUGH** in GitHub Actions from `main`, with `staging` selected. Save the commit, Convex upload result and Worker version. Provision the synthetic reviewer through `reviewer:setRole`. Seed synthetic identities through the Clerk Backend API. Use reserved addresses that do not use Clerk's predictable test verification codes on a reachable shared host. Sign synthetic users in with one-time Clerk tickets.
+5. Run the authenticated Playwright suite from the README with the staging origin. Rehearse a compatible Worker rollback. Check probe, error and latency metrics before asking the owner to authorize a production release.
+6. After all production gates are satisfied, bind the selected hostname to `through-production` in the Cloudflare dashboard. Set production Clerk live credentials and verify the allowed host. Run the same workflow with `production` and approve the protected environment. Exercise the liveness check and a designated synthetic release smoke test.
+
+## Monitoring and rollback
+
+Configure an HTTPS uptime probe for `/api/health`. It reports process liveness. Pair this with a signed-in synthetic journey so a failing Clerk or Convex integration also alerts. In Cloudflare Workers observability, alert on sustained 5xx rates and abnormal latency. Review Convex error counts, mutation conflicts, bandwidth and data usage. Route notifications to the owner-approved operations channel. Invocation logging is disabled to avoid collecting unnecessary request details. Error logs use an event code and generated request ID.
+
+For rollback, identify the preceding healthy Worker version in Cloudflare. Run `pnpm exec wrangler rollback <version-id>` for staging or add `--env production` for production. After rollback, check health and run the signed-in journey. If the preceding Worker cannot operate against the deployed Convex functions, restore the earlier compatible functions in a reviewed deployment. Treat data restoration as a separate, owner-approved recovery action.

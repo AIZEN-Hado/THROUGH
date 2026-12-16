@@ -17,9 +17,10 @@ function secureResponse(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://img.clerk.com",
     "font-src 'self'",
-    `connect-src 'self'${providerOrigin} https://*.protect.clerk.com https://clerk-telemetry.com${development ? " ws://127.0.0.1:* ws://localhost:*" : ""}`,
+    `connect-src 'self'${providerOrigin} https://*.protect.clerk.com${development ? " ws://127.0.0.1:* ws://localhost:*" : ""}`,
     `frame-src 'self'${providerOrigin} https://*.protect.clerk.com`,
     "frame-ancestors 'none'",
+    "worker-src blob:",
     "base-uri 'none'",
     "form-action 'self'",
   ].join("; ");
@@ -49,11 +50,20 @@ const authenticate = clerkMiddleware(
 );
 
 export function middleware(request: NextRequest, event: NextFetchEvent) {
+  const origin = appOrigin();
+  if (origin?.startsWith("https://") && request.nextUrl.protocol !== "https:") {
+    const destination = new URL(origin);
+    destination.pathname = request.nextUrl.pathname;
+    destination.search = request.nextUrl.search;
+    return NextResponse.redirect(destination, 308);
+  }
+  if (request.nextUrl.pathname.startsWith("/api/"))
+    return secureResponse(request);
   return clerkConfigured()
     ? authenticate(request, event)
     : secureResponse(request);
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

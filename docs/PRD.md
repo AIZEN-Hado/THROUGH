@@ -1,6 +1,6 @@
 # THROUGH pilot requirements
 
-THROUGH records a candidate's reasoning through a synthetic checkout incident and lets an assigned reviewer cite observable work. The first release is a single-team invited pilot with synthetic identities and data.
+THROUGH is an interview platform for any role. The product goal is to capture candidate work and let assigned reviewers rate observable evidence. The first release is a single-team pilot with one synthetic checkout incident for backend engineering and synthetic identities. Additional interview types and role-specific exercises require a later release.
 
 ## Users and scope
 
