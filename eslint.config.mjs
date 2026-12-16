@@ -5,11 +5,15 @@ import tseslint from "typescript-eslint";
 export default defineConfig([
   ...tseslint.configs.recommended,
   {
-    files: ["**/*.{ts,tsx}"],
     plugins: { "@next/next": next },
     rules: {
       ...next.configs.recommended.rules,
       ...next.configs["core-web-vitals"].rules,
+    },
+  },
+  {
+    files: ["**/*.{ts,tsx}"],
+    rules: {
       "@typescript-eslint/consistent-type-assertions": [
         "error",
         { assertionStyle: "never" },
