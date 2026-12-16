@@ -26,16 +26,16 @@ Every public Convex function validates arguments, reads the verified identity wi
 
 The authored path is `theory → triage → consequence → coding → submitted`. A GET always returns the committed current state. Candidate views use only released artifacts and display-friendly progress.
 
-| Endpoint | Request and response |
-| --- | --- |
-| `POST /api/invitations` | Reviewer sends `{email}`. Returns `{inviteUrl, expiresAt}`. Scenario version comes from server configuration. |
-| `POST /api/invitations/redeem` | Candidate sends `{token}`. Returns `{sessionId}`. |
-| `GET /api/sessions/:id` | Candidate receives `{id, phase, revision, prompt, artifacts, allowedActions}`. Completed view includes receipt and completion time. |
-| `POST /api/sessions/:id/actions` | Candidate sends `{actionId, expectedRevision, kind, payload}`. Returns `{receipt, session}` after commit. |
-| `GET /api/sessions/:id/audio/:clipId` | Streams a private clip only after Convex confirms candidate ownership and that the clip belongs to a released prompt. Missing audio falls back to text. |
-| `GET /api/reviewer/sessions` | Returns the reviewer's assigned sessions and stage. |
-| `GET /api/reviewer/sessions/:id` | Returns timeline, rubric, and review draft for an assigned submitted session. |
-| `PUT /api/reviewer/sessions/:id/review` | Reviewer sends `{expectedReviewRevision, ratings, evidenceEventIds, followUpOutcome}`. Returns the saved review. |
+| Endpoint                                | Request and response                                                                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/invitations`                 | Reviewer sends `{email}`. Returns `{inviteUrl, expiresAt}`. Scenario version comes from server configuration.                                           |
+| `POST /api/invitations/redeem`          | Candidate sends `{token}`. Returns `{sessionId}`.                                                                                                       |
+| `GET /api/sessions/:id`                 | Candidate receives `{id, phase, revision, prompt, artifacts, allowedActions}`. Completed view includes receipt and completion time.                     |
+| `POST /api/sessions/:id/actions`        | Candidate sends `{actionId, expectedRevision, kind, payload}`. Returns `{receipt, session}` after commit.                                               |
+| `GET /api/sessions/:id/audio/:clipId`   | Streams a private clip only after Convex confirms candidate ownership and that the clip belongs to a released prompt. Missing audio falls back to text. |
+| `GET /api/reviewer/sessions`            | Returns the reviewer's assigned sessions and stage.                                                                                                     |
+| `GET /api/reviewer/sessions/:id`        | Returns timeline, rubric, and review draft for an assigned submitted session.                                                                           |
+| `PUT /api/reviewer/sessions/:id/review` | Reviewer sends `{expectedReviewRevision, ratings, evidenceEventIds, followUpOutcome}`. Returns the saved review.                                        |
 
 Action payloads are phase-specific. Theory sends `answer`. Triage sends `choiceId, prediction, evidenceIds`. Consequence sends `revisedDiagnosis, evidenceIds`. Coding sends `code, expectedResult, evidenceIds`. Return a consistent `{error:{code,message}}` body for errors. Use 401 for unauthenticated calls, 404 for unavailable or unowned sessions, 422 for invalid input, and 409 for stale revisions or conflicting idempotency keys.
 

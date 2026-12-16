@@ -4,7 +4,13 @@ import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { actionRequest, reviewRequest, type Result } from "../shared/contract";
 
-const modules = import.meta.glob("../convex/**/*.ts");
+const modules = {
+  "../convex/_generated/server.js": () =>
+    import("../convex/_generated/server.js"),
+  "../convex/invitations.ts": () => import("../convex/invitations"),
+  "../convex/reviewer.ts": () => import("../convex/reviewer"),
+  "../convex/sessions.ts": () => import("../convex/sessions"),
+};
 const issuer = "https://through.example.test";
 const reviewerId = `${issuer}|reviewer`;
 const wrongReviewerId = `${issuer}|other-reviewer`;

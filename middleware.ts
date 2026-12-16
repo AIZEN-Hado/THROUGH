@@ -7,7 +7,7 @@ import {
 import { appOrigin, clerkConfigured, clerkIssuer } from "./server/config";
 
 function secureResponse(request: NextRequest) {
-  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const nonce = btoa(crypto.randomUUID());
   const issuer = clerkIssuer();
   const providerOrigin = issuer ? ` ${issuer}` : "";
   const development = process.env.NODE_ENV === "development";
@@ -48,7 +48,7 @@ const authenticate = clerkMiddleware(
   },
 );
 
-export function proxy(request: NextRequest, event: NextFetchEvent) {
+export function middleware(request: NextRequest, event: NextFetchEvent) {
   return clerkConfigured()
     ? authenticate(request, event)
     : secureResponse(request);
