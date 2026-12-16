@@ -29,3 +29,15 @@ For real hiring, first establish job relevance and accessibility with the hiring
 - [Controlled study of AI assistance in recorded interviews](https://onlinelibrary.wiley.com/doi/10.1111/ijsa.12491)
 - [Structured interview guidance](https://www.opm.gov/policy-data-oversight/assessment-and-selection/other-assessment-methods/structured-interviews/)
 - [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+
+## Local Worker measurements
+
+On December 16, 2026, a synthetic browser rehearsal used the OpenNext preview, the isolated Clerk development instance, and a local Convex deployment. Wrangler reported the following successful request times.
+
+| Operation               | Samples |      p95 |
+| ----------------------- | ------: | -------: |
+| Candidate session read  |       4 |   634 ms |
+| Candidate action commit |       8 |   913 ms |
+| Reviewer save           |       2 | 7,007 ms |
+
+These samples include the Clerk network round trip. The review saves took 504 ms and 7,007 ms. The rehearsal contained no production load and is too small to establish capacity. The observed read and commit times exceeded the provisional production targets on this run. Measure authenticated traffic again in isolated staging before applying the [production readiness gates](DEPLOYMENT.md#before-real-hiring-traffic).

@@ -69,7 +69,13 @@ for (const choice of ["rollback", "pause"] as const) {
       candidate,
       candidate.getByRole("button", { name: "Begin interview" }),
     );
+    const entered = candidate.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        /^\/api\/sessions\/[^/]+$/.test(new URL(response.url()).pathname),
+    );
     await candidate.keyboard.press("Enter");
+    expect((await entered).status()).toBe(200);
     await finishInterview(candidate, choice);
 
     const session = new URL(candidate.url()).pathname.split("/").at(-1);

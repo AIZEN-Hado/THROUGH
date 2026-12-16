@@ -1,0 +1,86 @@
+name: Deploy THROUGH
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Isolated deployment target
+        required: true
+        type: choice
+        default: staging
+        options:
+          - staging
+          - production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: through-deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: ${{ inputs.target }}
+    env:
+      TARGET: ${{ inputs.target }}
+      APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+      CONVEX_URL: ${{ vars.CONVEX_URL }}
+      CLERK_JWT_ISSUER_DOMAIN: ${{ vars.CLERK_JWT_ISSUER_DOMAIN }}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      WRANGLER_HIDE_BANNER: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit
+      - name: Validate deployment configuration
+        run: |
+          node --input-type=module -e '
+            for (const field of ["APP_ORIGIN", "CONVEX_URL", "CLERK_JWT_ISSUER_DOMAIN"]) {
+              const value = process.env[field];
+              const url = value && URL.canParse(value) ? new URL(value) : null;
+              if (!url || url.origin !== value || url.protocol !== "https:") throw Error("Invalid " + field);
+            }
+            const prefix = process.env.TARGET === "production" ? "pk_live_" : "pk_test_";
+            if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith(prefix)) throw Error("Invalid Clerk environment");
+          '
+      - run: pnpm worker:build
+      - name: Deploy Convex schema and functions
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: |
+          test -n "$CONVEX_DEPLOY_KEY"
+          pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN "$CLERK_JWT_ISSUER_DOMAIN"
+          pnpm exec convex deploy --yes
+      - name: Deploy Worker
+        env:
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLERK_SECRET_KEY"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          umask 077
+          secrets_file="$(mktemp)"
+          trap 'rm -f "$secrets_file"' EXIT
+          node -e 'process.stdout.write(JSON.stringify({CLERK_SECRET_KEY:process.env.CLERK_SECRET_KEY}))' > "$secrets_file"
+          args=()
+          if [ "$TARGET" = "production" ]; then args+=(--env production); fi
+          pnpm exec wrangler deploy "${args[@]}" --secrets-file "$secrets_file" \
+            --var "APP_ORIGIN:$APP_ORIGIN" --var "CONVEX_URL:$CONVEX_URL" \
+            --var "CLERK_JWT_ISSUER_DOMAIN:$CLERK_JWT_ISSUER_DOMAIN" \
+            --var "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" \
+            --var 'NEXT_TELEMETRY_DISABLED:1' --var 'NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED:1'
+      - name: Verify hosted health
+        run: curl --fail --silent --show-error --retry 5 "$APP_ORIGIN/api/health"
