@@ -1,0 +1,14 @@
+allowBuilds:
+  esbuild: true
+  rclone.js: false
+  workerd: true
+minimumReleaseAgeExclude:
+  - "@clerk/backend@3.39.1"
+  - "@clerk/mosaic@0.22.0"
+  - "@clerk/nextjs@7.15.1"
+  - "@clerk/react@6.22.2"
+  - "@clerk/shared@4.54.0"
+  - "@clerk/testing@2.3.20"
+overrides:
+  adm-zip: 0.6.1
+  terser: 5.51.3

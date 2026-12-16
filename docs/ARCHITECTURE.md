@@ -26,16 +26,16 @@ Every public Convex function validates arguments, reads the verified identity wi
 
 The authored path is `theory → triage → consequence → coding → submitted`. A GET always returns the committed current state. Candidate views use only released artifacts and display-friendly progress.
 
-| Endpoint | Request and response |
-| --- | --- |
-| `POST /api/invitations` | Reviewer sends `{email}`. Returns `{inviteUrl, expiresAt}`. Scenario version comes from server configuration. |
-| `POST /api/invitations/redeem` | Candidate sends `{token}`. Returns `{sessionId}`. |
-| `GET /api/sessions/:id` | Candidate receives `{id, phase, revision, prompt, artifacts, allowedActions}`. Completed view includes receipt and completion time. |
-| `POST /api/sessions/:id/actions` | Candidate sends `{actionId, expectedRevision, kind, payload}`. Returns `{receipt, session}` after commit. |
-| `GET /api/sessions/:id/audio/:clipId` | Streams a private clip only after Convex confirms candidate ownership and that the clip belongs to a released prompt. Missing audio falls back to text. |
-| `GET /api/reviewer/sessions` | Returns the reviewer's assigned sessions and stage. |
-| `GET /api/reviewer/sessions/:id` | Returns timeline, rubric, and review draft for an assigned submitted session. |
-| `PUT /api/reviewer/sessions/:id/review` | Reviewer sends `{expectedReviewRevision, ratings, evidenceEventIds, followUpOutcome}`. Returns the saved review. |
+| Endpoint                                | Request and response                                                                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/invitations`                 | Reviewer sends `{email}`. Returns `{inviteUrl, expiresAt}`. Scenario version comes from server configuration.                                           |
+| `POST /api/invitations/redeem`          | Candidate sends `{token}`. Returns `{sessionId}`.                                                                                                       |
+| `GET /api/sessions/:id`                 | Candidate receives `{id, phase, revision, prompt, artifacts, allowedActions}`. Completed view includes receipt and completion time.                     |
+| `POST /api/sessions/:id/actions`        | Candidate sends `{actionId, expectedRevision, kind, payload}`. Returns `{receipt, session}` after commit.                                               |
+| `GET /api/sessions/:id/audio/:clipId`   | Streams a private clip only after Convex confirms candidate ownership and that the clip belongs to a released prompt. Missing audio falls back to text. |
+| `GET /api/reviewer/sessions`            | Returns the reviewer's assigned sessions and stage.                                                                                                     |
+| `GET /api/reviewer/sessions/:id`        | Returns timeline, rubric, and review draft for an assigned submitted session.                                                                           |
+| `PUT /api/reviewer/sessions/:id/review` | Reviewer sends `{expectedReviewRevision, ratings, evidenceEventIds, followUpOutcome}`. Returns the saved review.                                        |
 
 Action payloads are phase-specific. Theory sends `answer`. Triage sends `choiceId, prediction, evidenceIds`. Consequence sends `revisedDiagnosis, evidenceIds`. Coding sends `code, expectedResult, evidenceIds`. Return a consistent `{error:{code,message}}` body for errors. Use 401 for unauthenticated calls, 404 for unavailable or unowned sessions, 422 for invalid input, and 409 for stale revisions or conflicting idempotency keys.
 
@@ -46,3 +46,25 @@ In one Convex mutation, check ownership, read the session document, and look up 
 Create a disposable iframe with only `allow-scripts`, a restrictive Content Security Policy, and an embedded dedicated worker for the public examples. Require a hard worker deadline, bounded inputs and output, verify the iframe message source and a per-run nonce, and dispose of the context at completion or timeout. Keep ambient network, credentials, origin storage access, and all review data outside the execution context. If isolation is incomplete on Day 3, use an editor with prepared example traces and human review. The browser's example status is self-reported feedback. The authoritative review artifacts are the submitted code and recorded reasoning.
 
 Camera preflight uses local preview only, releases tracks on exit, and offers a camera-free path. The reviewer can verify the candidate's reasoning in an existing call while using the replay and recording notes in THROUGH.
+
+## Module boundaries
+
+```mermaid
+flowchart LR
+    Browser["Candidate and reviewer UI"] --> Worker["Next.js routes on Cloudflare"]
+    Browser --> Clerk["Clerk hosted sign-in"]
+    Worker --> Clerk
+    Worker --> Convex["Convex public functions"]
+    Browser --> Contract["Shared validation and view types"]
+    Worker --> Contract
+    Convex --> Contract
+    Convex --> Engine["Server-only scenario and rules"]
+    Convex --> Storage["Indexed Convex tables"]
+    Engine --> Contract
+```
+
+The shared contract imports only Zod. The scenario and transition rules are pure. Convex adapters own storage, authorization, rate limits and transactional commits. The HTTP adapter translates Clerk tokens, streams bounded JSON and maps safe errors. UI calls HTTP using shared view types. Inner layers have no imports from HTTP or UI.
+
+The pilot uses prepared authored examples in place of code execution. Verification and reviewer-only fixtures stay server-side. The audio route returns a private, generic 404 while narration is disabled. An invite URL uses a fragment so the initial request carries no token. The browser keeps it in same-tab session storage across sign-in and clears it after redemption.
+
+Failed writes use 403 for rejected origins, 413 for body size, 415 for content type, and 429 for exhausted write budgets. Transport failures use 503. Reviewer lists are bounded to 50 recent assignments for the pilot. Action and review evidence sets are bounded by the single fixture and its committed events.
