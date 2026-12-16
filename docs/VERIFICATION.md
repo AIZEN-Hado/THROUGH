@@ -41,3 +41,13 @@ On December 16, 2026, a synthetic browser rehearsal used the OpenNext preview, t
 | Reviewer save           |       2 | 7,007 ms |
 
 These samples include the Clerk network round trip. The review saves took 504 ms and 7,007 ms. The rehearsal contained no production load and is too small to establish capacity. The observed read and commit times exceeded the provisional production targets on this run. Measure authenticated traffic again in isolated staging before applying the [production readiness gates](DEPLOYMENT.md#before-real-hiring-traffic).
+
+## Hosted staging release
+
+On December 16, 2026, [staging](https://through-staging.zoe199878.workers.dev) ran merged commit `235c7acb019e8423a8ebc86daba82cab7322c52f`. Both authenticated Chromium journeys completed against the Cloudflare Worker and isolated hosted Convex deployment `quiet-ibis-582`. Each covered invitation creation, wrong-account denial, keyboard candidate completion, submission refresh, and reviewer save and reload.
+
+- Liveness returned HTTP 200 with HSTS, nonce CSP and private cache headers. HTTP redirected to HTTPS with 308.
+- Anonymous reviewer access returned 401. A foreign-origin write returned 403 and an oversized write returned 413.
+- Worker observability logs were enabled with invocation logs disabled.
+- The original staging deployment and the identical second version used the same merged revision. Wrangler successfully rolled staging back from `bc2cbea9-b1e7-4537-8e24-402d3578c437` to `bcb060b3-dfb1-435c-a463-a7279e1d11bb`. [Original deploy](https://github.com/AIZEN-Hado/THROUGH/actions/runs/49772538534) · [Rehearsal deploy](https://github.com/AIZEN-Hado/THROUGH/actions/runs/49774478447)
+- After rollback, the health probe and all 14 invitation-page assets returned 200. An authenticated reviewer could list sessions and reload a saved four-turn review. Chromium interrupted the full post-rollback browser reruns during invitation loading or sign-in navigation.

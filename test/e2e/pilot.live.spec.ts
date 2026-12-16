@@ -14,6 +14,9 @@ test.beforeAll(async () => {
 });
 
 async function navigate(page: Page, path: string) {
+  const destination = process.env.THROUGH_TEST_BASE_URL
+    ? new URL(path, process.env.THROUGH_TEST_BASE_URL).href
+    : path;
   for (let attempt = 1; ; attempt += 1) {
     try {
       await page.goto(path, { waitUntil: "domcontentloaded" });
@@ -22,7 +25,14 @@ async function navigate(page: Page, path: string) {
       if (
         attempt === 3 ||
         !(error instanceof Error) ||
-        !error.message.includes("ERR_NETWORK_CHANGED")
+        !(
+          /ERR_NETWORK_CHANGED|interrupted by another navigation to "chrome-error:\/\/chromewebdata\//.test(
+            error.message,
+          ) ||
+          error.message.includes(
+            `interrupted by another navigation to "${destination}"`,
+          )
+        )
       )
         throw error;
     }

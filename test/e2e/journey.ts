@@ -4,6 +4,7 @@ export const syntheticCode =
   "/* <script>fixture only</script> */\nconst key = checkout.id;";
 
 export async function keyboardFocus(page: Page, control: Locator) {
+  await expect(control).toBeEnabled({ timeout: 15_000 });
   for (let tab = 0; tab < 45; tab += 1) {
     if (await control.evaluate((node) => node === document.activeElement))
       return;
