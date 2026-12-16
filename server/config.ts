@@ -20,13 +20,17 @@ export function clerkIssuer() {
   return configuredOrigin(process.env.CLERK_JWT_ISSUER_DOMAIN);
 }
 
+export function clerkSettings() {
+  const origin = appOrigin();
+  const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+  const secretKey = process.env.CLERK_SECRET_KEY;
+  return origin && clerkIssuer() && publishableKey && secretKey
+    ? { origin, publishableKey, secretKey }
+    : null;
+}
+
 export function clerkConfigured() {
-  return Boolean(
-    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY &&
-    process.env.CLERK_SECRET_KEY &&
-    appOrigin() &&
-    clerkIssuer(),
-  );
+  return Boolean(clerkSettings());
 }
 
 export function convexOrigin() {

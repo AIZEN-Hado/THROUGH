@@ -14,11 +14,11 @@ import { withClient, withWrite } from "../../../server/transport";
 type Context = { params: Promise<{ segments: string[] }> };
 const unavailable = () => respond(failure("NOT_FOUND"));
 
-export async function GET(_request: Request, context: Context) {
+export async function GET(request: Request, context: Context) {
   const { segments } = await context.params;
   const [area, resource, id] = segments;
   if (area === "sessions" && resource && segments.length === 2) {
-    return withClient((client) =>
+    return withClient(request, (client) =>
       client.query(api.sessions.get, { id: resource }),
     );
   }
@@ -28,7 +28,7 @@ export async function GET(_request: Request, context: Context) {
     id === "audio" &&
     segments.length === 4
   ) {
-    return withClient((client) =>
+    return withClient(request, (client) =>
       client
         .query(api.sessions.get, { id: resource })
         .then((result) => (result.ok ? failure("NOT_FOUND") : result)),
@@ -36,9 +36,13 @@ export async function GET(_request: Request, context: Context) {
   }
   if (area === "reviewer" && resource === "sessions") {
     if (segments.length === 2)
-      return withClient((client) => client.query(api.reviewer.list, {}));
+      return withClient(request, (client) =>
+        client.query(api.reviewer.list, {}),
+      );
     if (id && segments.length === 3)
-      return withClient((client) => client.query(api.reviewer.detail, { id }));
+      return withClient(request, (client) =>
+        client.query(api.reviewer.detail, { id }),
+      );
   }
   return unavailable();
 }
