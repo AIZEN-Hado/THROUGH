@@ -9,12 +9,13 @@ export default async function SignInPage({
 }) {
   const query = await searchParams;
   const session = sessionIdSchema.safeParse(query.session);
-  const fromInvite = query.continue === "invite";
+  const destination =
+    query.continue === "invite" || query.continue === "teams"
+      ? query.continue
+      : "reviewer";
   const target = session.success
     ? `/session/${session.data}`
-    : fromInvite
-      ? "/invite"
-      : "/reviewer";
+    : "/" + destination;
   return (
     <main className="shell reading stack" id="main" tabIndex={-1}>
       <h1>Sign in</h1>
@@ -23,7 +24,7 @@ export default async function SignInPage({
           path="/sign-in"
           routing="path"
           forceRedirectUrl={target}
-          signUpUrl={`/sign-up?continue=${fromInvite ? "invite" : "reviewer"}`}
+          signUpUrl={`/sign-up?continue=${destination}`}
         />
       ) : (
         <p role="alert">Sign-in is unavailable in this environment.</p>

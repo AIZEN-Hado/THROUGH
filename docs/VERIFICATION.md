@@ -41,3 +41,31 @@ On December 16, 2026, a synthetic browser rehearsal used the OpenNext preview, t
 | Reviewer save           |       2 | 7,007 ms |
 
 These samples include the Clerk network round trip. The review saves took 504 ms and 7,007 ms. The rehearsal contained no production load and is too small to establish capacity. The observed read and commit times exceeded the provisional production targets on this run. Measure authenticated traffic again in isolated staging before applying the [production readiness gates](DEPLOYMENT.md#before-real-hiring-traffic).
+
+## Hosted staging release
+
+On December 16, 2026, [staging](https://through-staging.zoe199878.workers.dev) ran merged commit `235c7acb019e8423a8ebc86daba82cab7322c52f`. Both authenticated Chromium journeys completed against the Cloudflare Worker and isolated hosted Convex deployment `quiet-ibis-582`. Each covered invitation creation, wrong-account denial, keyboard candidate completion, submission refresh, and reviewer save and reload.
+
+- Liveness returned HTTP 200 with HSTS, nonce CSP and private cache headers. HTTP redirected to HTTPS with 308.
+- Anonymous reviewer access returned 401. A foreign-origin write returned 403 and an oversized write returned 413.
+- Worker observability logs were enabled with invocation logs disabled.
+- The original staging deployment and the identical second version used the same merged revision. Wrangler successfully rolled staging back from `bc2cbea9-b1e7-4537-8e24-402d3578c437` to `bcb060b3-dfb1-435c-a463-a7279e1d11bb`. [Original deploy](https://github.com/AIZEN-Hado/THROUGH/actions/runs/49772538534) · [Rehearsal deploy](https://github.com/AIZEN-Hado/THROUGH/actions/runs/49774478447)
+- After rollback, the health probe and all 14 invitation-page assets returned 200. An authenticated reviewer could list sessions and reload a saved four-turn review. Chromium interrupted the full post-rollback browser reruns during invitation loading or sign-in navigation.
+
+## Local multi-role template verification
+
+The checkout and customer support increment passed the frozen-lockfile install, formatting, lint, type checking, and all 18 domain, Convex, and HTTP tests. The Convex suite exercised both support branches, rejected evidence before release and an invalid submission format, replayed a committed decision, and reloaded an evidence-linked review.
+
+All five default browser checks passed with system Chrome. They exercised the checkout keyboard journey, lost-response retry, camera track cleanup, HTTP request guards, and the support invitation through review. The OpenNext production build and local Worker health probe passed. The public bundle scan checked 27 scripts for private fixture material. Dependency audit, Semgrep, workflow lint, and the Git history secret scan passed.
+
+On December 17, 2026, all three authenticated journeys passed against the local OpenNext Worker, isolated local Convex, and synthetic Clerk identities. The run covered checkout rollback, checkout retry pause, and support billing escalation. Each journey denied a wrong-account attempt, reloaded the candidate submission, and saved and reloaded an evidence-linked review. An earlier support attempt encountered a Clerk session-refresh redirect loop before the reviewer workspace loaded. The complete rerun passed. Hosted staging verification is pending for this increment.
+
+## Local hiring-team workflow verification
+
+The authenticated browser test used the local OpenNext Worker, local Convex, and three synthetic Clerk identities. It created a team, edited and previewed a support assessment, published it, denied workspace access to an outsider, and issued a candidate link. The candidate submitted and reloaded their work. The owner saved an evidence-linked rating and downloaded a JSON export containing the saved rating and assessment name.
+
+The 19 domain, Convex, and HTTP tests include a two-team isolation case. It covers verified reviewer enrollment, membership revocation, cross-team template and review requests, invalidation of a replaced link, and preservation of the version on an older invitation. The five default browser checks, format, lint, type checking, OpenNext build, 31-script public bundle scan, and source scan passed. Hosted staging verification is pending for this workflow.
+
+The three existing authenticated checkout and support journeys passed against the updated Worker. The checkout pause journey passed on a separate rerun after the harness was updated to wait for Clerk's same-URL redirects. Dependency audit, workflow lint, and the Git history secret scan also passed.
+
+The Convex suite also exercises requests from the original checkout Worker. It verifies that legacy checkout attempts stay available and that a checkout-only caller cannot redeem a newer invitation, open its review, or commit a turn to a newer attempt.

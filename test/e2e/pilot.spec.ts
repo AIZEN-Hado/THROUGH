@@ -6,23 +6,31 @@ import type {
   ReviewerSession,
   SavedReview,
 } from "../../shared/contract";
-import { actionRequest, reviewRequest } from "../../shared/contract";
-import { transition, type Branch } from "../../convex/engine";
 import {
-  reviewerExample,
-  round,
-  rubric,
-  verificationPrompt,
-} from "../../convex/scenario";
-import { finishInterview, keyboardFocus, syntheticCode } from "./journey";
+  actionRequest,
+  inviteRequest,
+  reviewRequest,
+} from "../../shared/contract";
+import { transition } from "../../convex/engine";
+import { checkoutTemplate } from "../../convex/scenario";
+import { supportTemplate } from "../../convex/support";
+import { round, type InterviewTemplate } from "../../convex/template";
+import {
+  finishInterview,
+  finishSupportInterview,
+  keyboardFocus,
+  syntheticCode,
+  syntheticReply,
+} from "./journey";
 
 const id = "synthetic-session";
 const testToken = "a".repeat(64);
 
-function fixture() {
-  let branch: Branch | undefined;
+function fixture(template: InterviewTemplate = checkoutTemplate) {
+  let branch: string | undefined;
   let session: CandidateSession = {
     id,
+    templateId: template.id,
     phase: "theory",
     revision: 0,
     ...view("theory"),
@@ -30,7 +38,7 @@ function fixture() {
   const timeline: ReviewerSession["timeline"] = [];
   let review: SavedReview | null = null;
   function view(phase: CandidateSession["phase"]) {
-    const { action, artifacts, prompt } = round(phase, branch);
+    const { action, artifacts, prompt } = round(template, phase, branch);
     return { artifacts, prompt, allowedActions: action ? [action] : [] };
   }
   return {
@@ -38,7 +46,11 @@ function fixture() {
       return session;
     },
     act(action: Action) {
-      const result = transition({ phase: session.phase, branch }, action);
+      const result = transition(
+        template,
+        { phase: session.phase, branch },
+        action,
+      );
       if (!result.ok) throw new Error(result.code);
       branch = result.value.branch;
       const receipt: Receipt = {
@@ -64,11 +76,12 @@ function fixture() {
     detail() {
       return {
         id,
+        templateId: template.id,
         timeline,
         artifacts: session.artifacts,
-        rubric,
-        verificationPrompt,
-        reviewerExample,
+        rubric: template.rubric,
+        verificationPrompt: template.verificationPrompt,
+        reviewerExample: template.reviewerExample,
         review,
       };
     },
@@ -240,4 +253,78 @@ test("the real HTTP entry points reject anonymous and cross-origin requests", as
     data: { token: testToken },
   });
   expect(rejected.status()).toBe(403);
+});
+
+test("the reviewer invites a support candidate and reviews their written reply", async ({
+  page,
+}) => {
+  const mock = fixture(supportTemplate);
+  const invitedEmail = "support-candidate@example.test";
+  await page.route("**/api/reviewer/sessions", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "old-checkout",
+          templateId: "checkout",
+          phase: "submitted",
+          createdAt: 0,
+        },
+        { id, templateId: "support", phase: mock.session.phase, createdAt: 0 },
+      ],
+    }),
+  );
+  await page.route("**/api/invitations", (route) => {
+    expect(inviteRequest.parse(route.request().postDataJSON())).toEqual({
+      email: invitedEmail,
+      templateId: "support",
+    });
+    return route.fulfill({
+      json: {
+        inviteUrl: new URL("/invite#" + testToken, route.request().url()).href,
+        expiresAt: Date.now() + 1000,
+      },
+    });
+  });
+  await page.route("**/api/invitations/redeem", (route) =>
+    route.fulfill({ json: { sessionId: id } }),
+  );
+  await page.route("**/api/sessions/" + id, (route) =>
+    route.fulfill({ json: mock.session }),
+  );
+  await page.route("**/api/sessions/" + id + "/actions", (route) =>
+    route.fulfill({
+      json: mock.act(actionRequest.parse(route.request().postDataJSON())),
+    }),
+  );
+  await page.route("**/api/reviewer/sessions/" + id, (route) =>
+    route.fulfill({ json: mock.detail() }),
+  );
+  await page.route("**/api/reviewer/sessions/" + id + "/review", (route) =>
+    route.fulfill({ json: mock.save(route.request().postDataJSON()) }),
+  );
+
+  await page.goto("/reviewer");
+  await expect(
+    page.getByText("Checkout incident", { exact: true }).first(),
+  ).toBeVisible();
+  await page.getByLabel("Interview template").selectOption("support");
+  await page.getByLabel("Candidate email").fill(invitedEmail);
+  await page.getByRole("button", { name: "Create invitation" }).click();
+  await page.goto(await page.getByLabel("Invitation link").inputValue());
+  await page.getByRole("button", { name: "Begin interview" }).click();
+  await finishSupportInterview(page);
+
+  await page.goto("/reviewer");
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Customer support escalation" })
+    .getByRole("link", { name: /Open review/ })
+    .click();
+  await expect(page.getByText(syntheticReply)).toBeVisible();
+  await page.getByLabel("Customer reply rating").selectOption("2");
+  await page.getByLabel("Customer reply evidence").selectOption("event-4");
+  await page.getByRole("button", { name: "Save review" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Review revision 1 saved",
+  );
 });

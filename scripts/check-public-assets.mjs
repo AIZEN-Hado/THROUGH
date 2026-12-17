@@ -12,7 +12,7 @@ const scripts = entries.filter(
 if (scripts.length === 0) throw new Error("No Worker browser scripts found");
 
 const privateMaterial =
-  /reviewer-only-two-checkouts|Alder committed authorization P-77|sk_(?:test|live)_[\w-]{25,}/;
+  /reviewer-only-two-checkouts|reviewer-only-support-follow-up|Alder committed authorization P-77|Billing confirms one settled|sk_(?:test|live)_[\w-]{25,}/;
 for (const script of scripts) {
   const file = join(script.parentPath, script.name);
   if (privateMaterial.test(await readFile(file, "utf8"))) {

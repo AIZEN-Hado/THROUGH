@@ -16,7 +16,8 @@ import {
   type Action,
   type CandidateSession,
 } from "../shared/contract";
-import { Evidence, phaseNames, SignInLink } from "./chrome";
+import { interviewPresentation } from "../shared/interviews";
+import { Evidence, SignInLink } from "./chrome";
 import { message, request, RequestError } from "./client";
 
 const commitResponse = z.object({
@@ -27,6 +28,7 @@ const commitResponse = z.object({
 function draftFrom(session: CandidateSession, form: FormData) {
   const [kind] = session.allowedActions;
   const evidenceIds = form.getAll("evidence");
+  const { format } = interviewPresentation[session.templateId ?? "checkout"];
   const payloads = {
     answer: { answer: form.get("answer") },
     decide: {
@@ -36,7 +38,7 @@ function draftFrom(session: CandidateSession, form: FormData) {
     },
     revise: { revisedDiagnosis: form.get("diagnosis"), evidenceIds },
     submit: {
-      code: form.get("code"),
+      [format === "code" ? "code" : "deliverable"]: form.get("deliverable"),
       expectedResult: form.get("expected"),
       evidenceIds,
     },
@@ -52,10 +54,11 @@ function draftFrom(session: CandidateSession, form: FormData) {
 }
 
 function WorkFields({ session }: { session: CandidateSession }) {
+  const presentation = interviewPresentation[session.templateId ?? "checkout"];
   if (session.phase === "theory") {
     return (
       <label className="tight">
-        Theory response
+        {presentation.labels.answer}
         <textarea className="field" name="answer" required maxLength={3000} />
       </label>
     );
@@ -64,18 +67,15 @@ function WorkFields({ session }: { session: CandidateSession }) {
     return (
       <div className="stack">
         <fieldset className="tight">
-          <legend>Mitigation</legend>
-          <label className="check">
-            <input type="radio" name="choice" value="rollback" required /> Roll
-            back the gateway adapter
-          </label>
-          <label className="check">
-            <input type="radio" name="choice" value="pause" required /> Pause
-            automatic retries
-          </label>
+          <legend>{presentation.decisionLabel}</legend>
+          {(session.choices ?? presentation.choices).map(({ id, label }) => (
+            <label className="check" key={id}>
+              <input type="radio" name="choice" value={id} required /> {label}
+            </label>
+          ))}
         </fieldset>
         <label className="tight">
-          Prediction and decision threshold
+          {presentation.labels.decide}
           <textarea
             className="field"
             name="prediction"
@@ -89,7 +89,7 @@ function WorkFields({ session }: { session: CandidateSession }) {
   if (session.phase === "consequence") {
     return (
       <label className="tight">
-        Revised diagnosis and next check
+        {presentation.labels.revise}
         <textarea
           className="field"
           name="diagnosis"
@@ -99,22 +99,25 @@ function WorkFields({ session }: { session: CandidateSession }) {
       </label>
     );
   }
-  const starter = session.artifacts.find(({ id }) => id === "starter");
+  const code = presentation.format === "code";
+  const starter = code
+    ? session.artifacts.find(({ id }) => id === "starter")
+    : undefined;
   return (
     <div className="stack">
       <label className="tight">
-        JavaScript submission
+        {presentation.labels.submit}
         <textarea
-          className="field code-field"
-          name="code"
+          className={code ? "field code-field" : "field"}
+          name="deliverable"
           defaultValue={starter?.content}
-          spellCheck={false}
+          spellCheck={!code}
           required
           maxLength={8000}
         />
       </label>
       <label className="tight">
-        Expected result and reasoning
+        {presentation.outcomeLabel}
         <textarea className="field" name="expected" required maxLength={3000} />
       </label>
     </div>
@@ -210,7 +213,7 @@ export function Candidate({ id }: { id: string }) {
   if (!session)
     return (
       <main className="shell reading stack" id="main" tabIndex={-1}>
-        <h1>Checkout incident</h1>
+        <h1>Interview</h1>
         {error ? (
           <p role="alert" className="notice">
             {error}
@@ -228,6 +231,8 @@ export function Candidate({ id }: { id: string }) {
       </main>
     );
 
+  const { title, phaseNames } =
+    interviewPresentation[session.templateId ?? "checkout"];
   return (
     <main className="shell stack" id="main" tabIndex={-1}>
       <ol className="step-list" aria-label="Interview progress">
@@ -240,7 +245,7 @@ export function Candidate({ id }: { id: string }) {
           </li>
         ))}
       </ol>
-      <p className="kicker">Checkout incident</p>
+      <p className="kicker">{session.templateName ?? title}</p>
       <h1 ref={heading} tabIndex={-1}>
         {phaseNames[session.phase]}
       </h1>

@@ -1,14 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { Artifact, Phase } from "../shared/contract";
-
-export const phaseNames: Record<Phase, string> = {
-  theory: "Theory",
-  triage: "Incident triage",
-  consequence: "Consequence",
-  coding: "Coding exercise",
-  submitted: "Submitted",
-};
+import type { Artifact } from "../shared/contract";
 
 export function Header({ account }: { account?: ReactNode }) {
   return (
@@ -45,7 +37,7 @@ export function SignInLink({
   source,
   session,
 }: {
-  source?: "invite" | "reviewer";
+  source?: "invite" | "reviewer" | "teams";
   session?: string;
 }) {
   const query = new URLSearchParams(

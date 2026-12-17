@@ -19,7 +19,7 @@ export async function GET(request: Request, context: Context) {
   const [area, resource, id] = segments;
   if (area === "sessions" && resource && segments.length === 2) {
     return withClient(request, (client) =>
-      client.query(api.sessions.get, { id: resource }),
+      client.query(api.sessions.get, { id: resource, templateAware: true }),
     );
   }
   if (
@@ -30,18 +30,18 @@ export async function GET(request: Request, context: Context) {
   ) {
     return withClient(request, (client) =>
       client
-        .query(api.sessions.get, { id: resource })
+        .query(api.sessions.get, { id: resource, templateAware: true })
         .then((result) => (result.ok ? failure("NOT_FOUND") : result)),
     );
   }
   if (area === "reviewer" && resource === "sessions") {
     if (segments.length === 2)
       return withClient(request, (client) =>
-        client.query(api.reviewer.list, {}),
+        client.query(api.reviewer.list, { templateAware: true }),
       );
     if (id && segments.length === 3)
       return withClient(request, (client) =>
-        client.query(api.reviewer.detail, { id }),
+        client.query(api.reviewer.detail, { id, templateAware: true }),
       );
   }
   return unavailable();
@@ -75,7 +75,10 @@ export async function POST(request: Request, context: Context) {
     segments.length === 2
   ) {
     return withWrite(request, redemptionRequest, (client, input) =>
-      client.mutation(api.invitations.redeem, input),
+      client.mutation(api.invitations.redeem, {
+        ...input,
+        templateAware: true,
+      }),
     );
   }
   if (
@@ -85,7 +88,11 @@ export async function POST(request: Request, context: Context) {
     segments.length === 3
   ) {
     return withWrite(request, actionRequest, (client, input) =>
-      client.mutation(api.sessions.act, { id: resource, action: input }),
+      client.mutation(api.sessions.act, {
+        id: resource,
+        action: input,
+        templateAware: true,
+      }),
     );
   }
   return unavailable();
@@ -102,7 +109,11 @@ export async function PUT(request: Request, context: Context) {
     segments.length === 4
   ) {
     return withWrite(request, reviewRequest, (client, input) =>
-      client.mutation(api.reviewer.save, { id, review: input }),
+      client.mutation(api.reviewer.save, {
+        id,
+        review: input,
+        templateAware: true,
+      }),
     );
   }
   return unavailable();

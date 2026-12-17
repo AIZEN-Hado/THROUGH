@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
+import { seedDefinition } from "../convex/templates";
 import { actionRequest, reviewRequest, type Result } from "../shared/contract";
 
 const modules = {
@@ -10,6 +11,7 @@ const modules = {
   "../convex/invitations.ts": () => import("../convex/invitations"),
   "../convex/reviewer.ts": () => import("../convex/reviewer"),
   "../convex/sessions.ts": () => import("../convex/sessions"),
+  "../convex/teams.ts": () => import("../convex/teams"),
 };
 const issuer = "https://through.example.test";
 const reviewerId = `${issuer}|reviewer`;
@@ -341,5 +343,456 @@ describe("Convex authority", () => {
     expect(
       await a.candidate.mutation(api.invitations.redeem, { token }),
     ).toEqual({ ok: false, code: "RATE_LIMIT" });
+  });
+});
+
+describe("published interview templates", () => {
+  it.each([
+    [
+      "request-receipt",
+      "support-customer-confirmation",
+      "support-billing-reply",
+    ],
+    [
+      "escalate-billing",
+      "support-billing-reply",
+      "support-customer-confirmation",
+    ],
+  ])(
+    "pins support template %s and records a review alongside checkout",
+    async (choiceId, expectedReport, otherReport) => {
+      const a = await setup();
+      const checkoutId = await finish(a, "rollback");
+      expect(
+        await a.reviewer.mutation(api.invitations.create, {
+          email: candidateEmail,
+          templateId: "unpublished",
+        }),
+      ).toEqual({ ok: false, code: "INVALID" });
+      const { token } = unwrap(
+        await a.reviewer.mutation(api.invitations.create, {
+          email: candidateEmail,
+          templateId: "support",
+        }),
+      );
+      expect(
+        await a.candidate.mutation(api.invitations.redeem, { token }),
+      ).toEqual(noAccess);
+      const { sessionId: id } = unwrap(
+        await a.candidate.mutation(api.invitations.redeem, {
+          templateAware: true,
+          token,
+        }),
+      );
+      const act = (move: ReturnType<typeof action>) =>
+        a.candidate.mutation(api.sessions.act, {
+          templateAware: true,
+          id,
+          action: move,
+        });
+      const initial = unwrap(
+        await a.candidate.query(api.sessions.get, { templateAware: true, id }),
+      );
+      expect(initial).toMatchObject({
+        templateId: "support",
+        phase: "theory",
+        artifacts: [],
+      });
+      unwrap(
+        await act(
+          action(0, "answer", {
+            answer: "I can investigate before confirming a refund.",
+          }),
+        ),
+      );
+      const prediction = {
+        prediction: "Check whether both charges settled.",
+        evidenceIds: ["support-refund-policy"],
+      };
+      expect(
+        await act(action(1, "decide", { ...prediction, choiceId: "rollback" })),
+      ).toEqual({ ok: false, code: "INVALID" });
+      expect(
+        await act(
+          action(1, "decide", {
+            ...prediction,
+            choiceId,
+            evidenceIds: ["support-payment-status"],
+          }),
+        ),
+      ).toEqual({ ok: false, code: "INVALID" });
+      const decision = action(1, "decide", { ...prediction, choiceId });
+      const consequence = unwrap(await act(decision));
+      const ids = consequence.session.artifacts.map((artifact) => artifact.id);
+      expect(ids).toContain(expectedReport);
+      expect(ids).not.toContain(otherReport);
+      expect(ids).not.toContain("support-next-update");
+      expect(ids).not.toContain("ledger");
+      unwrap(
+        await act(
+          action(2, "revise", {
+            revisedDiagnosis: "One settlement and one hold. Set a follow-up.",
+            evidenceIds: ["support-payment-status"],
+          }),
+        ),
+      );
+      const finalFields = {
+        expectedResult: "Customer knows when support will check again.",
+        evidenceIds: ["support-next-update"],
+      };
+      expect(
+        await act(
+          action(3, "submit", {
+            ...finalFields,
+            code: "const outcome = 'pending';",
+          }),
+        ),
+      ).toEqual({ ok: false, code: "INVALID" });
+      const reply =
+        "I understand the concern. Billing confirmed one payment and a separate pending hold.";
+      unwrap(
+        await act(action(3, "submit", { ...finalFields, deliverable: reply })),
+      );
+      const replay = unwrap(await act(decision));
+      expect(replay.receipt).toEqual(consequence.receipt);
+      expect(replay.session).toMatchObject({
+        templateId: "support",
+        phase: "submitted",
+        revision: 4,
+      });
+      expect(JSON.stringify(replay.session)).not.toContain(
+        "reviewer-only-support",
+      );
+      const detail = unwrap(
+        await a.reviewer.query(api.reviewer.detail, {
+          templateAware: true,
+          id,
+        }),
+      );
+      expect(detail.templateId).toBe("support");
+      expect(detail.timeline[3]?.action.payload).toMatchObject({
+        deliverable: reply,
+      });
+      expect(detail.rubric.map((item) => item.label)).toContain(
+        "Customer reply",
+      );
+      expect(detail.reviewerExample.id).toBe("reviewer-only-support-follow-up");
+      const listed = unwrap(
+        await a.reviewer.query(api.reviewer.list, { templateAware: true }),
+      );
+      expect(
+        unwrap(await a.reviewer.query(api.reviewer.list, {})).map(
+          ({ id }) => id,
+        ),
+      ).toEqual([checkoutId]);
+      expect(listed).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id, templateId: "support" }),
+          expect.objectContaining({ id: checkoutId, templateId: "checkout" }),
+        ]),
+      );
+      expect(
+        await a.otherReviewer.query(api.reviewer.detail, {
+          templateAware: true,
+          id,
+        }),
+      ).toEqual(noAccess);
+      const saved = unwrap(
+        await a.reviewer.mutation(api.reviewer.save, {
+          templateAware: true,
+          id,
+          review: reviewRequest.parse({
+            expectedReviewRevision: 0,
+            ratings: {
+              theory: "insufficient",
+              diagnosis: "insufficient",
+              adaptation: "insufficient",
+              implementation: 2,
+              verification: "insufficient",
+            },
+            evidenceEventIds: { implementation: detail.timeline[3]?.id },
+            followUpOutcome: { status: "pending", notes: "" },
+          }),
+        }),
+      );
+      expect(
+        unwrap(
+          await a.reviewer.query(api.reviewer.detail, {
+            templateAware: true,
+            id,
+          }),
+        ).review,
+      ).toEqual(saved);
+    },
+  );
+});
+
+describe("hiring-team workflow", () => {
+  it("pins published versions, isolates two teams, and preserves assigned review access", async () => {
+    const a = await setup();
+    expect(
+      await a.candidate.mutation(api.teams.create, { name: "Unauthorized" }),
+    ).toEqual(noAccess);
+    const { id: team } = unwrap(
+      await a.reviewer.mutation(api.teams.create, { name: "First team" }),
+    );
+    const { id: otherTeam } = unwrap(
+      await a.otherReviewer.mutation(api.teams.create, { name: "Second team" }),
+    );
+    expect(await a.otherReviewer.query(api.teams.detail, { id: team })).toEqual(
+      noAccess,
+    );
+    const definition = seedDefinition("support");
+    definition.name = "Billing response";
+    definition.prompts.theory = "Write a reply for the first case.";
+    definition.branches[1] = {
+      id: "confirm-with-billing",
+      label: "Confirm with billing",
+      report: {
+        id: "billing-confirmation",
+        label: "Billing reply",
+        content: "One settled payment and one hold.",
+      },
+    };
+    expect(
+      await a.otherReviewer.mutation(api.teams.publish, {
+        id: team,
+        definition: JSON.stringify(definition),
+      }),
+    ).toEqual(noAccess);
+    const { id: version } = unwrap(
+      await a.reviewer.mutation(api.teams.publish, {
+        id: team,
+        definition: JSON.stringify(definition),
+      }),
+    );
+    expect(
+      await a.otherReviewer.query(api.teams.template, {
+        id: otherTeam,
+        version,
+      }),
+    ).toEqual(noAccess);
+    expect(
+      await a.otherReviewer.mutation(api.invitations.issueForTeam, {
+        id: otherTeam,
+        version,
+        email: candidateEmail,
+      }),
+    ).toEqual(noAccess);
+
+    unwrap(
+      await a.reviewer.mutation(api.teams.member, {
+        id: team,
+        email: "other@example.test",
+        enabled: true,
+      }),
+    );
+    expect(await a.candidate.mutation(api.teams.accept, { id: team })).toEqual(
+      noAccess,
+    );
+    expect(
+      unwrap(await a.otherCandidate.query(api.teams.list, {})).pending,
+    ).toEqual([{ id: team, name: "First team" }]);
+    unwrap(await a.otherCandidate.mutation(api.teams.accept, { id: team }));
+    expect(
+      await a.otherCandidate.query(api.teams.template, { id: team, version }),
+    ).toEqual(noAccess);
+    expect(
+      unwrap(await a.otherCandidate.query(api.teams.detail, { id: team })).role,
+    ).toBe("reviewer");
+
+    const { token } = unwrap(
+      await a.reviewer.mutation(api.invitations.issueForTeam, {
+        id: team,
+        version,
+        email: candidateEmail,
+        reviewer: `${issuer}|other-candidate`,
+      }),
+    );
+    const [invite] = unwrap(
+      await a.reviewer.query(api.teams.detail, { id: team }),
+    ).invitations;
+    if (!invite) throw new Error("Missing tracked invitation");
+    expect(
+      await a.otherReviewer.mutation(api.invitations.updateForTeam, {
+        id: otherTeam,
+        invitation: invite.id,
+        action: "revoke",
+      }),
+    ).toEqual(noAccess);
+
+    const replacement = unwrap<
+      { token: string; expiresAt: number } | { revoked: true }
+    >(
+      await a.reviewer.mutation(api.invitations.updateForTeam, {
+        id: team,
+        invitation: invite.id,
+        action: "replace",
+      }),
+    );
+    if (!("token" in replacement)) throw new Error("Missing replacement link");
+    expect(
+      await a.candidate.mutation(api.invitations.redeem, {
+        templateAware: true,
+        token,
+      }),
+    ).toEqual(noAccess);
+
+    const later = {
+      ...definition,
+      prompts: {
+        ...definition.prompts,
+        theory: "Write a reply for the newer case.",
+      },
+    };
+    const { id: laterVersion } = unwrap(
+      await a.reviewer.mutation(api.teams.publish, {
+        id: team,
+        previousVersion: version,
+        definition: JSON.stringify(later),
+      }),
+    );
+    expect(laterVersion).not.toBe(version);
+    expect(
+      await a.candidate.mutation(api.invitations.redeem, {
+        token: replacement.token,
+      }),
+    ).toEqual(noAccess);
+    const { sessionId: id } = unwrap(
+      await a.candidate.mutation(api.invitations.redeem, {
+        templateAware: true,
+        token: replacement.token,
+      }),
+    );
+    const entry = unwrap(
+      await a.candidate.query(api.sessions.get, { templateAware: true, id }),
+    );
+    expect(entry).toMatchObject({
+      templateName: "Billing response",
+      prompt: definition.prompts.theory,
+    });
+    expect(entry.choices).toContainEqual({
+      id: "confirm-with-billing",
+      label: "Confirm with billing",
+    });
+    expect(JSON.stringify(entry)).not.toContain(definition.verificationPrompt);
+    expect(
+      await a.otherReviewer.query(api.sessions.get, {
+        templateAware: true,
+        id,
+      }),
+    ).toEqual(noAccess);
+
+    const moves = [
+      action(0, "answer", { answer: "I will check both records." }),
+      action(1, "decide", {
+        choiceId: "confirm-with-billing",
+        prediction: "Confirm settlement.",
+        evidenceIds: ["support-ticket"],
+      }),
+      action(2, "revise", {
+        revisedDiagnosis: "Explain the hold.",
+        evidenceIds: ["billing-confirmation"],
+      }),
+      action(3, "submit", {
+        deliverable: "I will follow up after checking the hold.",
+        expectedResult: "A clear next step.",
+        evidenceIds: ["billing-confirmation"],
+      }),
+    ];
+    expect(await a.candidate.query(api.sessions.get, { id })).toEqual(noAccess);
+    const initialAction = moves[0];
+    if (!initialAction) throw new Error("Missing initial action");
+    expect(
+      await a.candidate.mutation(api.sessions.act, {
+        id,
+        action: initialAction,
+      }),
+    ).toEqual(noAccess);
+    for (const move of moves)
+      unwrap(
+        await a.candidate.mutation(api.sessions.act, {
+          templateAware: true,
+          id,
+          action: move,
+        }),
+      );
+
+    expect(
+      await a.otherReviewer.query(api.reviewer.detail, {
+        templateAware: true,
+        id,
+      }),
+    ).toEqual(noAccess);
+    const detail = unwrap(
+      await a.otherCandidate.query(api.reviewer.detail, {
+        templateAware: true,
+        id,
+      }),
+    );
+    expect(await a.reviewer.query(api.reviewer.detail, { id })).toEqual(
+      noAccess,
+    );
+    expect(detail).toMatchObject({ templateVersion: version, teamId: team });
+    expect(detail.timeline[1]?.visibleArtifactIds).not.toContain(
+      "billing-confirmation",
+    );
+    expect(detail.timeline[2]?.visibleArtifactIds).toContain(
+      "billing-confirmation",
+    );
+    const input = reviewRequest.parse({
+      expectedReviewRevision: 0,
+      ratings: {
+        theory: "insufficient",
+        diagnosis: "insufficient",
+        adaptation: "insufficient",
+        implementation: 2,
+        verification: "insufficient",
+      },
+      evidenceEventIds: { implementation: detail.timeline[3]?.id },
+      followUpOutcome: { status: "pending", notes: "" },
+    });
+    expect(
+      await a.otherReviewer.mutation(api.reviewer.save, {
+        templateAware: true,
+        id,
+        review: input,
+      }),
+    ).toEqual(noAccess);
+    const saved = unwrap(
+      await a.otherCandidate.mutation(api.reviewer.save, {
+        templateAware: true,
+        id,
+        review: input,
+      }),
+    );
+    expect(
+      unwrap(
+        await a.reviewer.query(api.reviewer.detail, {
+          templateAware: true,
+          id,
+        }),
+      ).review,
+    ).toEqual(saved);
+    expect(
+      unwrap(await a.reviewer.query(api.teams.detail, { id: team }))
+        .invitations[0],
+    ).toMatchObject({ submitted: true, status: "redeemed", sessionId: id });
+    unwrap(
+      await a.reviewer.mutation(api.teams.member, {
+        id: team,
+        email: "other@example.test",
+        enabled: false,
+      }),
+    );
+    expect(
+      await a.otherCandidate.query(api.reviewer.detail, {
+        templateAware: true,
+        id,
+      }),
+    ).toEqual(noAccess);
+    expect(
+      await a.otherCandidate.query(api.teams.detail, { id: team }),
+    ).toEqual(noAccess);
   });
 });

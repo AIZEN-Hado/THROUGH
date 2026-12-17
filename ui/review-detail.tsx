@@ -10,19 +10,15 @@ import {
   type Action,
   type ActionKind,
   type Criterion,
+  type InterviewTemplateId,
   type ReviewerSession,
   type RubricItem,
   type SavedReview,
+  type TemplateChoice,
 } from "../shared/contract";
+import { interviewPresentation } from "../shared/interviews";
 import { Evidence, SignInLink } from "./chrome";
 import { message, request, RequestError } from "./client";
-
-const eventLabels: Record<ActionKind, string> = {
-  answer: "Theory response",
-  decide: "Mitigation and prediction",
-  revise: "Revised diagnosis",
-  submit: "Code and expected result",
-};
 
 const criterionEvidence: Record<Criterion, ActionKind> = {
   theory: "answer",
@@ -32,7 +28,15 @@ const criterionEvidence: Record<Criterion, ActionKind> = {
   verification: "submit",
 };
 
-function ResponseText({ action }: { action: Action }) {
+function ResponseText({
+  action,
+  templateId,
+  choices,
+}: {
+  action: Action;
+  templateId: InterviewTemplateId;
+  choices?: TemplateChoice[];
+}) {
   switch (action.kind) {
     case "answer":
       return <p>{action.payload.answer}</p>;
@@ -40,9 +44,9 @@ function ResponseText({ action }: { action: Action }) {
       return (
         <>
           <p className="strong">
-            {action.payload.choiceId === "pause"
-              ? "Pause automatic retries"
-              : "Roll back the gateway adapter"}
+            {(choices ?? interviewPresentation[templateId].choices).find(
+              ({ id }) => id === action.payload.choiceId,
+            )?.label ?? action.payload.choiceId}
           </p>
           <p>{action.payload.prediction}</p>
         </>
@@ -52,7 +56,11 @@ function ResponseText({ action }: { action: Action }) {
     case "submit":
       return (
         <>
-          <pre className="code-display">{action.payload.code}</pre>
+          {"code" in action.payload ? (
+            <pre className="code-display">{action.payload.code}</pre>
+          ) : (
+            <p className="whitespace-pre-wrap">{action.payload.deliverable}</p>
+          )}
           <p>{action.payload.expectedResult}</p>
         </>
       );
@@ -98,7 +106,11 @@ function RatingFields({
           {events.map((event) => (
             <option value={event.id} key={event.id}>
               Turn {event.action.expectedRevision + 1} ·{" "}
-              {eventLabels[event.action.kind]}
+              {
+                interviewPresentation[detail.templateId ?? "checkout"].labels[
+                  event.action.kind
+                ]
+              }
             </option>
           ))}
         </select>
@@ -201,12 +213,42 @@ export function ReviewDetail({ id }: { id: string }) {
     }
   }
 
+  async function exportReview() {
+    setBusy(true);
+    setError("");
+    try {
+      const current = await request(endpoint, reviewerSessionSchema);
+      if (!current.review) return;
+      const file = new Blob([JSON.stringify(current, null, 2)], {
+        type: "application/json",
+      });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = `through-review-${current.id}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch (cause) {
+      setError(message(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="shell stack" id="main" tabIndex={-1}>
-      <Link className="text-link w-fit" href="/reviewer">
-        Back to assigned sessions
+      <Link
+        className="text-link w-fit"
+        href={detail?.teamId ? "/teams/" + detail.teamId : "/reviewer"}
+      >
+        {detail?.teamId ? "Back to hiring team" : "Back to assigned sessions"}
       </Link>
       <h1>Session review</h1>
+      {detail ? (
+        <p className="kicker">
+          {detail.templateName ??
+            interviewPresentation[detail.templateId ?? "checkout"].title}
+        </p>
+      ) : null}
       {!detail ? (
         <>
           {error ? (
@@ -234,9 +276,32 @@ export function ReviewDetail({ id }: { id: string }) {
                   <li key={event.id} className="tight">
                     <h3>
                       Turn {event.action.expectedRevision + 1} ·{" "}
-                      {eventLabels[event.action.kind]}
+                      {
+                        interviewPresentation[detail.templateId ?? "checkout"]
+                          .labels[event.action.kind]
+                      }
                     </h3>
-                    <ResponseText action={event.action} />
+                    {event.prompt && <p className="note">{event.prompt}</p>}
+                    {event.visibleArtifactIds &&
+                      event.visibleArtifactIds.length > 0 && (
+                        <details>
+                          <summary>Evidence available at this turn</summary>
+                          <ul>
+                            {event.visibleArtifactIds.map((id) => (
+                              <li key={id}>
+                                {detail.artifacts.find(
+                                  (artifact) => artifact.id === id,
+                                )?.label ?? id}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                    <ResponseText
+                      action={event.action}
+                      templateId={detail.templateId ?? "checkout"}
+                      choices={detail.choices}
+                    />
                     {"evidenceIds" in event.action.payload ? (
                       <p className="note">
                         Cited evidence ·{" "}
@@ -255,6 +320,16 @@ export function ReviewDetail({ id }: { id: string }) {
               </ol>
             </section>
             <Evidence artifacts={detail.artifacts} />
+            {detail.review && (
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy}
+                onClick={() => void exportReview()}
+              >
+                Download saved review
+              </button>
+            )}
           </div>
           <form
             className="surface stack"

@@ -25,6 +25,7 @@ const limits = {
   redeem: [12, 10 * 60_000],
   action: [40, 60_000],
   review: [20, 60_000],
+  publish: [10, 60_000],
 } satisfies Record<string, [number, number]>;
 
 export async function allowWrite(

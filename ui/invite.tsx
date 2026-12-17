@@ -74,12 +74,12 @@ export function Invite() {
   return (
     <main className="shell reading stack" id="main" tabIndex={-1}>
       <p className="kicker">Candidate invitation</p>
-      <h1>Checkout incident</h1>
+      <h1>Start your interview</h1>
       <div className="surface stack">
         <h2>Before you begin</h2>
         <p>
           Plan for 25–35 minutes. Use the invited email address. Your reviewer
-          will see the answers, decisions, cited evidence, and code you submit.
+          will see the answers, decisions, cited evidence, and work you submit.
         </p>
         <p>
           Work through the rounds in order. Once a turn is committed, the next

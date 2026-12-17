@@ -1,12 +1,5 @@
-import type {
-  ActionKind,
-  Artifact,
-  Phase,
-  RubricItem,
-} from "../shared/contract";
-
-export const scenarioVersion = "checkout-2026-01";
-type Choice = "rollback" | "pause";
+import type { Artifact, RubricItem } from "../shared/contract";
+import type { InterviewTemplate } from "./template";
 
 const fixtures = {
   briefing: {
@@ -65,55 +58,20 @@ const fixtures = {
   },
 } satisfies Record<string, Artifact>;
 
-const rounds: Record<Phase, { prompt: string; action: ActionKind | null }> = {
-  theory: {
-    prompt:
-      "A checkout caller times out after sending an authorization request. Explain when a retry is safe, one failure mode, and how you would check whether the provider acted.",
-    action: "answer",
-  },
-  triage: {
-    prompt:
-      "Choose an immediate mitigation. Cite evidence, predict an observable effect, and include the condition that would change your decision.",
-    action: "decide",
-  },
-  consequence: {
-    prompt:
-      "Use the released change report and provider ledger to revise your diagnosis. Describe the next check that would distinguish your explanation.",
-    action: "revise",
-  },
-  coding: {
-    prompt:
-      "Modify the starter to preserve one idempotency key for each logical checkout across attempts. Explain the expected result and cite the trace that motivated your change.",
-    action: "submit",
-  },
-  submitted: {
-    prompt:
-      "Your work has been submitted. The reviewer can now inspect your decisions and arrange the follow-up.",
-    action: null,
-  },
+const prompts: InterviewTemplate["prompts"] = {
+  theory:
+    "A checkout caller times out after sending an authorization request. Explain when a retry is safe, one failure mode, and how you would check whether the provider acted.",
+  triage:
+    "Choose an immediate mitigation. Cite evidence, predict an observable effect, and include the condition that would change your decision.",
+  consequence:
+    "Use the released change report and provider ledger to revise your diagnosis. Describe the next check that would distinguish your explanation.",
+  coding:
+    "Modify the starter to preserve one idempotency key for each logical checkout across attempts. Explain the expected result and cite the trace that motivated your change.",
+  submitted:
+    "Your work has been submitted. The reviewer can now inspect your decisions and arrange the follow-up.",
 };
 
-export const nextPhase: Record<ActionKind, Phase> = {
-  answer: "triage",
-  decide: "consequence",
-  revise: "coding",
-  submit: "submitted",
-};
-
-export function round(phase: Phase, branch?: Choice) {
-  const artifacts: Artifact[] = [];
-  if (phase !== "theory")
-    artifacts.push(fixtures.briefing, fixtures.metrics, fixtures.trace);
-  if (branch && phase !== "theory" && phase !== "triage") {
-    artifacts.push(fixtures[branch], fixtures.ledger);
-  }
-  if (phase === "coding" || phase === "submitted") {
-    artifacts.push(fixtures.interface, fixtures.starter, fixtures.examples);
-  }
-  return { ...rounds[phase], artifacts };
-}
-
-export const rubric: RubricItem[] = [
+const rubric: RubricItem[] = [
   {
     id: "theory",
     label: "Theory",
@@ -161,11 +119,27 @@ export const rubric: RubricItem[] = [
   },
 ];
 
-export const verificationPrompt =
+const verificationPrompt =
   "Two callers use different keys for the same logical checkout. Explain where the stable operation identifier should be created and how you would verify that callers reuse it.";
-export const reviewerExample: Artifact = {
+const reviewerExample: Artifact = {
   id: "reviewer-only-two-checkouts",
   label: "Reviewer example · distinct logical checkouts",
   content:
     "F-301 uses its own key and receives A-42. F-302 uses a different key and receives A-43. Sharing one global key would conflate two independent authorizations.",
+};
+
+export const checkoutTemplate: InterviewTemplate = {
+  id: "checkout",
+  version: "checkout-2026-01",
+  deliverableFormat: "code",
+  prompts,
+  releases: {
+    triage: [fixtures.briefing, fixtures.metrics, fixtures.trace],
+    consequence: [fixtures.ledger],
+    coding: [fixtures.interface, fixtures.starter, fixtures.examples],
+  },
+  branchReports: { rollback: fixtures.rollback, pause: fixtures.pause },
+  rubric,
+  verificationPrompt,
+  reviewerExample,
 };

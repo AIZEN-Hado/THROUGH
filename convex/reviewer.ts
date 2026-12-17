@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import {
   criteria,
   failure,
+  phases,
   reviewRequest,
   sessionIdSchema,
   success,
@@ -13,19 +14,11 @@ import {
   type SavedReview,
 } from "../shared/contract";
 import { internalMutation, mutation, query } from "./_generated/server";
-import {
-  allowWrite,
-  assignedSession,
-  reviewerRole,
-  storedReview,
-} from "./access";
-import {
-  reviewerExample,
-  round,
-  rubric,
-  scenarioVersion,
-  verificationPrompt,
-} from "./scenario";
+import { allowWrite, reviewerRole, storedReview } from "./access";
+import { round } from "./template";
+import { resolveTemplate, supportsInterview } from "./templates";
+import { teamRole } from "./teamAccess";
+import type { QueryCtx } from "./_generated/server";
 import {
   evidenceEventIdsValue,
   followUpValue,
@@ -46,47 +39,87 @@ export const setRole = internalMutation({
 });
 
 export const list = query({
-  args: {},
-  handler: async (ctx): Promise<Result<ReviewListItem[]>> => {
+  args: { templateAware: v.optional(v.boolean()) },
+  handler: async (
+    ctx,
+    { templateAware },
+  ): Promise<Result<ReviewListItem[]>> => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return failure("UNAUTHENTICATED");
     if (!(await reviewerRole(ctx.db, identity.tokenIdentifier)))
       return failure("NOT_FOUND");
     const sessions = await ctx.db
       .query("sessions")
-      .withIndex("by_reviewer", (index) =>
-        index.eq("reviewer", identity.tokenIdentifier),
+      .withIndex("by_reviewer_team", (index) =>
+        index.eq("reviewer", identity.tokenIdentifier).eq("teamId", undefined),
       )
       .order("desc")
       .take(50);
     return success(
-      sessions.map((session) => ({
-        id: session._id,
-        phase: session.phase,
-        createdAt: session._creationTime,
-      })),
+      (
+        await Promise.all(
+          sessions
+            .filter((session) => supportsInterview(session, templateAware))
+            .map(async (session) => {
+              const template = await resolveTemplate(ctx.db, session.version);
+              return template
+                ? {
+                    id: session._id,
+                    templateId: template.id,
+                    phase: session.phase,
+                    createdAt: session._creationTime,
+                  }
+                : null;
+            }),
+        )
+      ).filter((session) => session !== null),
     );
   },
 });
 
+async function reviewableSession(
+  db: QueryCtx["db"],
+  rawId: string,
+  identity: string,
+) {
+  if (!sessionIdSchema.safeParse(rawId).success) return;
+  const id = db.normalizeId("sessions", rawId);
+  const session = id && (await db.get("sessions", id));
+  if (!session) return;
+  if (!session.teamId)
+    return session.reviewer === identity && (await reviewerRole(db, identity))
+      ? session
+      : undefined;
+  const access = await teamRole(db, session.teamId, identity);
+  if (access && (access.role === "owner" || session.reviewer === identity))
+    return session;
+}
+
 export const detail = query({
-  args: { id: v.string() },
-  handler: async (ctx, { id }): Promise<Result<ReviewerSession>> => {
+  args: { id: v.string(), templateAware: v.optional(v.boolean()) },
+  handler: async (
+    ctx,
+    { id, templateAware },
+  ): Promise<Result<ReviewerSession>> => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return failure("UNAUTHENTICATED");
-    if (
-      !sessionIdSchema.safeParse(id).success ||
-      !(await reviewerRole(ctx.db, identity.tokenIdentifier))
-    )
-      return failure("NOT_FOUND");
-    const session = await assignedSession(
+    const session = await reviewableSession(
       ctx.db,
       id,
       identity.tokenIdentifier,
-      "reviewer",
     );
-    if (session?.version !== scenarioVersion || session.phase !== "submitted")
+    if (
+      !session ||
+      !supportsInterview(session, templateAware) ||
+      session.phase !== "submitted"
+    )
       return failure("NOT_FOUND");
+    const template = await resolveTemplate(
+      ctx.db,
+      session.version,
+      session.teamId,
+    );
+    if (!template) return failure("NOT_FOUND");
 
     const [events, review] = await Promise.all([
       ctx.db
@@ -102,18 +135,33 @@ export const detail = query({
     ]);
     return success({
       id: session._id,
+      templateId: template.id,
+      templateVersion: template.version,
+      ...(session.teamId ? { teamId: session.teamId } : {}),
+      ...(template.name ? { templateName: template.name } : {}),
+      ...(template.choices ? { choices: template.choices } : {}),
       timeline: events.map(
-        ({ _id, action, committedAt, releasedArtifactIds }) => ({
-          id: _id,
-          action,
-          committedAt,
-          releasedArtifactIds,
-        }),
+        ({ _id, action, committedAt, releasedArtifactIds, sequence }) => {
+          const phase = phases[sequence - 1];
+          const before = phase && round(template, phase, session.branch);
+          return {
+            id: _id,
+            action,
+            committedAt,
+            releasedArtifactIds,
+            ...(before
+              ? {
+                  prompt: before.prompt,
+                  visibleArtifactIds: before.artifacts.map(({ id }) => id),
+                }
+              : {}),
+          };
+        },
       ),
-      artifacts: round(session.phase, session.branch).artifacts,
-      rubric,
-      verificationPrompt,
-      reviewerExample,
+      artifacts: round(template, session.phase, session.branch).artifacts,
+      rubric: template.rubric,
+      verificationPrompt: template.verificationPrompt,
+      reviewerExample: template.reviewerExample,
       review: review ? storedReview(review) : null,
     });
   },
@@ -130,6 +178,7 @@ const evidenceKind: Record<Criterion, ActionKind> = {
 export const save = mutation({
   args: {
     id: v.string(),
+    templateAware: v.optional(v.boolean()),
     review: v.object({
       expectedReviewRevision: v.number(),
       ratings: ratingsValue,
@@ -140,21 +189,21 @@ export const save = mutation({
   handler: async (ctx, input): Promise<Result<SavedReview>> => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return failure("UNAUTHENTICATED");
-    if (
-      !sessionIdSchema.safeParse(input.id).success ||
-      !(await reviewerRole(ctx.db, identity.tokenIdentifier))
-    )
-      return failure("NOT_FOUND");
-    if (!(await allowWrite(ctx.db, identity.tokenIdentifier, "review")))
-      return failure("RATE_LIMIT");
-    const session = await assignedSession(
+    const session = await reviewableSession(
       ctx.db,
       input.id,
       identity.tokenIdentifier,
-      "reviewer",
     );
-    if (session?.version !== scenarioVersion || session.phase !== "submitted")
+    if (!session || !supportsInterview(session, input.templateAware))
       return failure("NOT_FOUND");
+    if (!(await allowWrite(ctx.db, identity.tokenIdentifier, "review")))
+      return failure("RATE_LIMIT");
+    const template = await resolveTemplate(
+      ctx.db,
+      session.version,
+      session.teamId,
+    );
+    if (!template || session.phase !== "submitted") return failure("NOT_FOUND");
     const parsed = reviewRequest.safeParse(input.review);
     if (!parsed.success) return failure("INVALID");
 
@@ -207,7 +256,7 @@ export const save = mutation({
       await ctx.db.insert("reviews", {
         ...review,
         sessionId: session._id,
-        rubricVersion: scenarioVersion,
+        rubricVersion: template.version,
       });
     }
     return success(review);

@@ -13,13 +13,20 @@ import { mutation, query } from "./_generated/server";
 import { allowWrite, assignedSession } from "./access";
 import { digest } from "./digest";
 import { transition } from "./engine";
-import { round, scenarioVersion } from "./scenario";
+import { round, type InterviewTemplate } from "./template";
+import { resolveTemplate, supportsInterview } from "./templates";
 import { actionValue } from "./validators";
 
-function candidateView(session: Doc<"sessions">): CandidateSession {
-  const current = round(session.phase, session.branch);
+function candidateView(
+  template: InterviewTemplate,
+  session: Doc<"sessions">,
+): CandidateSession {
+  const current = round(template, session.phase, session.branch);
   return {
     id: session._id,
+    templateId: template.id,
+    ...(template.name ? { templateName: template.name } : {}),
+    ...(template.choices ? { choices: template.choices } : {}),
     phase: session.phase,
     revision: session.revision,
     prompt: current.prompt,
@@ -33,8 +40,11 @@ function candidateView(session: Doc<"sessions">): CandidateSession {
 }
 
 export const get = query({
-  args: { id: v.string() },
-  handler: async (ctx, { id }): Promise<Result<CandidateSession>> => {
+  args: { id: v.string(), templateAware: v.optional(v.boolean()) },
+  handler: async (
+    ctx,
+    { id, templateAware },
+  ): Promise<Result<CandidateSession>> => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return failure("UNAUTHENTICATED");
     if (!sessionIdSchema.safeParse(id).success) return failure("NOT_FOUND");
@@ -44,14 +54,25 @@ export const get = query({
       identity.tokenIdentifier,
       "candidate",
     );
-    return session?.version === scenarioVersion
-      ? success(candidateView(session))
+    if (!session || !supportsInterview(session, templateAware))
+      return failure("NOT_FOUND");
+    const template = await resolveTemplate(
+      ctx.db,
+      session.version,
+      session.teamId,
+    );
+    return template
+      ? success(candidateView(template, session))
       : failure("NOT_FOUND");
   },
 });
 
 export const act = mutation({
-  args: { id: v.string(), action: actionValue },
+  args: {
+    id: v.string(),
+    action: actionValue,
+    templateAware: v.optional(v.boolean()),
+  },
   handler: async (
     ctx,
     input,
@@ -68,7 +89,14 @@ export const act = mutation({
       identity.tokenIdentifier,
       "candidate",
     );
-    if (session?.version !== scenarioVersion) return failure("NOT_FOUND");
+    if (!session || !supportsInterview(session, input.templateAware))
+      return failure("NOT_FOUND");
+    const template = await resolveTemplate(
+      ctx.db,
+      session.version,
+      session.teamId,
+    );
+    if (!template) return failure("NOT_FOUND");
     const parsed = actionRequest.safeParse(input.action);
     if (!parsed.success) return failure("INVALID");
 
@@ -82,12 +110,15 @@ export const act = mutation({
       .unique();
     if (prior) {
       return prior.fingerprint === fingerprint
-        ? success({ receipt: prior.receipt, session: candidateView(session) })
+        ? success({
+            receipt: prior.receipt,
+            session: candidateView(template, session),
+          })
         : failure("CONFLICT");
     }
     if (session.revision !== action.expectedRevision)
       return failure("CONFLICT");
-    const next = transition(session, action);
+    const next = transition(template, session, action);
     if (!next.ok) return next;
 
     const receipt = {
@@ -105,9 +136,15 @@ export const act = mutation({
         : {}),
     };
     const currentArtifacts = new Set(
-      round(session.phase, session.branch).artifacts.map(({ id }) => id),
+      round(template, session.phase, session.branch).artifacts.map(
+        ({ id }) => id,
+      ),
     );
-    const releasedArtifactIds = round(next.value.phase, next.value.branch)
+    const releasedArtifactIds = round(
+      template,
+      next.value.phase,
+      next.value.branch,
+    )
       .artifacts.map(({ id }) => id)
       .filter((id) => !currentArtifacts.has(id));
     await ctx.db.insert("session_events", {
@@ -126,7 +163,7 @@ export const act = mutation({
     await ctx.db.patch("sessions", session._id, changes);
     return success({
       receipt,
-      session: candidateView({ ...session, ...changes }),
+      session: candidateView(template, { ...session, ...changes }),
     });
   },
 });
