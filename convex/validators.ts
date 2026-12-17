@@ -7,7 +7,7 @@ export const phaseValue = v.union(
   v.literal("coding"),
   v.literal("submitted"),
 );
-export const branchValue = v.union(v.literal("rollback"), v.literal("pause"));
+export const branchValue = v.string();
 const header = { actionId: v.string(), expectedRevision: v.number() };
 const evidence = v.array(v.string());
 
@@ -34,11 +34,18 @@ export const actionValue = v.union(
   v.object({
     ...header,
     kind: v.literal("submit"),
-    payload: v.object({
-      code: v.string(),
-      expectedResult: v.string(),
-      evidenceIds: evidence,
-    }),
+    payload: v.union(
+      v.object({
+        code: v.string(),
+        expectedResult: v.string(),
+        evidenceIds: evidence,
+      }),
+      v.object({
+        deliverable: v.string(),
+        expectedResult: v.string(),
+        evidenceIds: evidence,
+      }),
+    ),
   }),
 );
 

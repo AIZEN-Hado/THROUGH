@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
+  interviewTemplateIds,
   inviteRequest,
   reviewerListSchema,
   type ReviewListItem,
 } from "../shared/contract";
-import { phaseNames, SignInLink } from "./chrome";
+import { interviewPresentation } from "../shared/interviews";
+import { SignInLink } from "./chrome";
 import { message, request, RequestError } from "./client";
 
 const inviteResponse = z.object({ inviteUrl: z.url(), expiresAt: z.number() });
@@ -43,11 +45,13 @@ export function Reviewer() {
     event.preventDefault();
     if (busy) return;
     const form = event.currentTarget;
+    const values = new FormData(form);
     const input = inviteRequest.safeParse({
-      email: new FormData(form).get("email"),
+      email: values.get("email"),
+      templateId: values.get("templateId"),
     });
     if (!input.success) {
-      setFormError("Enter a valid email address.");
+      setFormError("Check the email address and interview template.");
       return;
     }
     setBusy(true);
@@ -79,7 +83,7 @@ export function Reviewer() {
 
   return (
     <main className="shell stack" id="main" tabIndex={-1}>
-      <p className="kicker">Checkout incident</p>
+      <Link href="/teams">Hiring teams</Link>
       <h1>Reviewer workspace</h1>
       {loadError ? (
         <p role="alert" className="notice">
@@ -108,7 +112,18 @@ export function Reviewer() {
               <ul className="timeline">
                 {sessions.map((session) => (
                   <li className="tight" key={session.id}>
-                    <p className="strong">{phaseNames[session.phase]}</p>
+                    <p className="strong">
+                      {
+                        interviewPresentation[session.templateId ?? "checkout"]
+                          .title
+                      }
+                    </p>
+                    <p>
+                      {
+                        interviewPresentation[session.templateId ?? "checkout"]
+                          .phaseNames[session.phase]
+                      }
+                    </p>
                     <p className="note">
                       Opened{" "}
                       <time
@@ -141,6 +156,16 @@ export function Reviewer() {
           <section className="surface stack">
             <h2>Issue an invitation</h2>
             <form className="stack" onSubmit={issue}>
+              <label className="tight">
+                Interview template
+                <select className="field" name="templateId">
+                  {interviewTemplateIds.map((id) => (
+                    <option key={id} value={id}>
+                      {interviewPresentation[id].title}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className="tight">
                 Candidate email
                 <input

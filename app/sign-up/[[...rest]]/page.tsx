@@ -6,7 +6,8 @@ export default async function SignUpPage({
 }: {
   searchParams: Promise<{ continue?: string }>;
 }) {
-  const fromInvite = (await searchParams).continue === "invite";
+  const { continue: from } = await searchParams;
+  const destination = from === "invite" || from === "teams" ? from : "reviewer";
   return (
     <main className="shell reading stack" id="main" tabIndex={-1}>
       <h1>Create an account</h1>
@@ -14,8 +15,8 @@ export default async function SignUpPage({
         <SignUp
           path="/sign-up"
           routing="path"
-          forceRedirectUrl={fromInvite ? "/invite" : "/reviewer"}
-          signInUrl={`/sign-in?continue=${fromInvite ? "invite" : "reviewer"}`}
+          forceRedirectUrl={"/" + destination}
+          signInUrl={`/sign-in?continue=${destination}`}
         />
       ) : (
         <p role="alert">Account creation is unavailable in this environment.</p>

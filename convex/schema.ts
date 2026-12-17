@@ -14,7 +14,29 @@ export default defineSchema({
   reviewers: defineTable({ identity: v.string() }).index("by_identity", [
     "identity",
   ]),
+  teams: defineTable({ name: v.string(), owner: v.string() }).index(
+    "by_owner",
+    ["owner"],
+  ),
+  team_members: defineTable({
+    teamId: v.id("teams"),
+    email: v.string(),
+    identity: v.optional(v.string()),
+    enabled: v.boolean(),
+  })
+    .index("by_team_email", ["teamId", "email"])
+    .index("by_team_identity", ["teamId", "identity"])
+    .index("by_email", ["email"])
+    .index("by_identity", ["identity"]),
+  template_versions: defineTable({
+    teamId: v.id("teams"),
+    definition: v.string(),
+    name: v.string(),
+    previousVersion: v.optional(v.id("template_versions")),
+    publishedBy: v.string(),
+  }).index("by_team", ["teamId"]),
   invitations: defineTable({
+    teamId: v.optional(v.id("teams")),
     digest: v.string(),
     email: v.string(),
     reviewer: v.string(),
@@ -23,8 +45,12 @@ export default defineSchema({
     candidate: v.optional(v.string()),
     sessionId: v.optional(v.id("sessions")),
     revoked: v.optional(v.boolean()),
-  }).index("by_digest", ["digest"]),
+  })
+    .index("by_digest", ["digest"])
+    .index("by_team", ["teamId"])
+    .index("by_team_reviewer", ["teamId", "reviewer"]),
   sessions: defineTable({
+    teamId: v.optional(v.id("teams")),
     candidate: v.string(),
     reviewer: v.string(),
     version: v.string(),
@@ -33,7 +59,10 @@ export default defineSchema({
     branch: v.optional(branchValue),
     completedAt: v.optional(v.number()),
     lastReceipt: v.optional(receiptValue),
-  }).index("by_reviewer", ["reviewer"]),
+  })
+    .index("by_reviewer", ["reviewer"])
+    .index("by_team", ["teamId"])
+    .index("by_reviewer_team", ["reviewer", "teamId"]),
   session_events: defineTable({
     sessionId: v.id("sessions"),
     sequence: v.number(),

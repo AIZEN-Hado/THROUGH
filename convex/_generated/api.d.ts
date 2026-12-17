@@ -15,6 +15,11 @@ import type * as invitations from "../invitations.js";
 import type * as reviewer from "../reviewer.js";
 import type * as scenario from "../scenario.js";
 import type * as sessions from "../sessions.js";
+import type * as support from "../support.js";
+import type * as teamAccess from "../teamAccess.js";
+import type * as teams from "../teams.js";
+import type * as template from "../template.js";
+import type * as templates from "../templates.js";
 import type * as validators from "../validators.js";
 
 import type {
@@ -31,6 +36,11 @@ declare const fullApi: ApiFromModules<{
   reviewer: typeof reviewer;
   scenario: typeof scenario;
   sessions: typeof sessions;
+  support: typeof support;
+  teamAccess: typeof teamAccess;
+  teams: typeof teams;
+  template: typeof template;
+  templates: typeof templates;
   validators: typeof validators;
 }>;
 

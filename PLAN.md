@@ -14,6 +14,18 @@ The first release is the synthetic four-day pilot in [docs/PLAN.md](docs/PLAN.md
 
 The documented design is the starting point. The owner delegated implementation decisions and requested autonomous execution. The prepared coding example fallback and text-only prompts are the launch baseline.
 
+## Multi-role release
+
+See the [product roadmap](docs/PRODUCT-ROADMAP.md) for the proposed feature scope, delivery gates, competitor comparison, and pilot benchmarks.
+
+The first increment adds versioned checkout and support templates, invitation-time selection, and one reviewer workspace for both. The next increment can use the same contract for operations and structured Q&A before authoring and tenant workflows expand.
+
+The first increment passed local release checks and all three authenticated OpenNext journeys. Hosted staging verification is pending. See the [verification record](docs/VERIFICATION.md#local-multi-role-template-verification).
+
+## Hiring-team workflow
+
+Teams can grant reviewer access, publish immutable assessment versions, issue and replace candidate links, follow submissions, and download evidence-linked reviews. The local authenticated Worker journey passed from team creation to export. Hosted verification and the production readiness gates remain open. Invitation links are shared by the issuer.
+
 ## Release checkpoint
 
 The local Next.js and OpenNext builds passed. The local suite passed 16 domain, Convex and HTTP tests and four Chromium browser tests. Both authenticated pilot branches passed against the local Worker and Convex with isolated Clerk identities, verified across separate runs. The candidate and reviewer paths saved and reloaded committed data.

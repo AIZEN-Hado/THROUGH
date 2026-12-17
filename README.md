@@ -1,6 +1,6 @@
 # THROUGH
 
-THROUGH is an interview platform for any role. This pilot starts with an invited backend engineering work sample. A candidate investigates a simulated checkout incident, commits a decision, adapts to the consequence, and submits a JavaScript change. The assigned reviewer cites committed work against a rubric and records a separate follow-up.
+THROUGH is an interview platform for any role. The pilot includes an engineering checkout incident and a customer support escalation. A candidate commits a decision, adapts when new evidence arrives, and submits a JavaScript change or a written customer reply. The assigned reviewer cites committed work against the template’s rubric and records a separate follow-up.
 
 The release scope is a synthetic pilot. See the [requirements](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), and [implementation status](PLAN.md).
 
@@ -20,7 +20,8 @@ The entry page is at `http://localhost:3000`. The endpoint `/api/health` reports
 2. In Clerk, create the JWT template named `convex` with a 60-second lifetime and 5-second skew. Set claims to `{"aud":"convex","email":"{{user.primary_email_address}}","email_verified":"{{user.email_verified}}"}`. Require verified email and use the issuer without a trailing slash.
 3. For a local deployment, run `CONVEX_AGENT_MODE=anonymous pnpm exec convex dev --once` to initialize the deployment. Initial schema upload may wait for the issuer setting. Run `pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN <issuer>`, then keep `pnpm exec convex dev` running. A maintainer with deployment access can also use an isolated Convex cloud development instance.
 4. Create the synthetic identities in Clerk. Provision one reviewer with `pnpm exec convex run reviewer:setRole '{"subject":"user_REPLACE_ME","enabled":true}'` against the same deployment.
-5. Open `/reviewer`, sign in, and create an invite for the test candidate. Open the invitation in a separate browser profile and sign in with the invited address.
+5. Open `/teams` and sign in as the provisioned reviewer. Create a team, start an assessment from a template, and publish it. Issue an invitation and share the generated link. Open it in a separate browser profile and sign in with the invited address.
+6. After submission, refresh the team's invitations, open the review, save a rating linked to a candidate turn, and download the saved review. Existing pilot assignments remain available at `/reviewer`.
 
 For an authenticated Worker preview, put the same runtime configuration in the ignored `.dev.vars` file. Keep the public Clerk key in the build environment and use the exact preview origin. Restart Wrangler after changing runtime bindings.
 

@@ -137,3 +137,40 @@ export async function finishInterview(
     page.getByRole("heading", { name: "Submitted", exact: true }),
   ).toBeVisible();
 }
+
+export const syntheticReply =
+  "I know seeing two entries is frustrating. Billing confirmed one charge and a pending hold.";
+
+export async function finishSupportInterview(page: Page) {
+  await page
+    .getByLabel("Initial response")
+    .fill("I'll confirm which charges settled before promising a refund.");
+  await page.getByRole("button", { name: "Commit response" }).click();
+  await page
+    .getByRole("radio", { name: "Escalate to billing operations" })
+    .check();
+  await page
+    .getByLabel("Expected outcome and when to reconsider")
+    .fill("Billing can confirm the two statuses.");
+  await page.getByRole("checkbox", { name: "Billing support policy" }).check();
+  await page.getByRole("button", { name: "Commit response" }).click();
+  await expect(
+    page.getByRole("heading", { name: "New information" }),
+  ).toBeFocused();
+  await page
+    .getByLabel("Revised plan and next check")
+    .fill("Explain the hold and set a follow-up date.");
+  await page.getByRole("checkbox", { name: "Verified billing record" }).check();
+  await page.getByRole("button", { name: "Commit response" }).click();
+  await page.getByLabel("Customer reply", { exact: true }).fill(syntheticReply);
+  await page
+    .getByLabel("Rationale and next step")
+    .fill("Follow up if the hold remains.");
+  await page
+    .getByRole("checkbox", { name: "Customer update checklist" })
+    .check();
+  await page.getByRole("button", { name: "Submit work" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Submitted", exact: true }),
+  ).toBeFocused();
+}

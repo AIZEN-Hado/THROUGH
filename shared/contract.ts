@@ -14,7 +14,13 @@ export const emailSchema = z
   .trim()
   .toLowerCase()
   .pipe(z.email());
-export const inviteRequest = z.strictObject({ email: emailSchema });
+export const interviewTemplateIds = ["checkout", "support"] as const;
+export const interviewTemplateId = z.enum(interviewTemplateIds);
+export type InterviewTemplateId = (typeof interviewTemplateIds)[number];
+export const inviteRequest = z.strictObject({
+  email: emailSchema,
+  templateId: interviewTemplateId.optional(),
+});
 export const redemptionRequest = z.strictObject({
   token: z.string().regex(/^[a-f0-9]{64}$/),
 });
@@ -44,7 +50,7 @@ export const actionRequest = z.discriminatedUnion("kind", [
     ...actionHeader,
     kind: z.literal("decide"),
     payload: z.strictObject({
-      choiceId: z.enum(["rollback", "pause"]),
+      choiceId: reference,
       prediction: text(3000),
       evidenceIds: references,
     }),
@@ -60,14 +66,18 @@ export const actionRequest = z.discriminatedUnion("kind", [
   z.strictObject({
     ...actionHeader,
     kind: z.literal("submit"),
-    payload: z.strictObject({
-      code: z
-        .string()
-        .max(8000)
-        .refine((value) => value.trim().length > 0),
-      expectedResult: text(3000),
-      evidenceIds: references,
-    }),
+    payload: z.union([
+      z.strictObject({
+        code: text(8000),
+        expectedResult: text(3000),
+        evidenceIds: references,
+      }),
+      z.strictObject({
+        deliverable: text(8000),
+        expectedResult: text(3000),
+        evidenceIds: references,
+      }),
+    ]),
   }),
 ]);
 
@@ -118,8 +128,12 @@ export type Receipt = {
   revision: number;
   committedAt: number;
 };
+export type TemplateChoice = { id: string; label: string };
 export type CandidateSession = {
+  choices?: TemplateChoice[];
   id: string;
+  templateId?: InterviewTemplateId;
+  templateName?: string;
   phase: Phase;
   revision: number;
   prompt: string;
@@ -128,12 +142,20 @@ export type CandidateSession = {
   receipt?: Receipt;
   completedAt?: number;
 };
-export type ReviewListItem = { id: string; phase: Phase; createdAt: number };
+export type ReviewListItem = {
+  id: string;
+  templateId?: InterviewTemplateId;
+  templateName?: string;
+  phase: Phase;
+  createdAt: number;
+};
 export type TimelineEvent = {
   id: string;
   action: Action;
   committedAt: number;
   releasedArtifactIds: string[];
+  prompt?: string;
+  visibleArtifactIds?: string[];
 };
 export type SavedReview = Omit<Review, "expectedReviewRevision"> & {
   revision: number;
@@ -144,7 +166,12 @@ export type RubricItem = {
   anchors: [string, string, string];
 };
 export type ReviewerSession = {
+  teamId?: string;
+  choices?: TemplateChoice[];
+  templateVersion?: string;
   id: string;
+  templateId?: InterviewTemplateId;
+  templateName?: string;
   timeline: TimelineEvent[];
   artifacts: Artifact[];
   rubric: RubricItem[];
@@ -182,8 +209,12 @@ export const receiptSchema = z.object({
   revision,
   committedAt: z.number(),
 });
+const choiceSchema = z.object({ id: reference, label: z.string() });
 export const candidateSessionSchema = z.object({
+  choices: z.array(choiceSchema).optional(),
   id: reference,
+  templateId: interviewTemplateId.optional(),
+  templateName: z.string().optional(),
   phase: z.enum(phases),
   revision,
   prompt: z.string(),
@@ -195,6 +226,8 @@ export const candidateSessionSchema = z.object({
 export const reviewerListSchema = z.array(
   z.object({
     id: reference,
+    templateId: interviewTemplateId.optional(),
+    templateName: z.string().optional(),
     phase: z.enum(phases),
     createdAt: z.number(),
   }),
@@ -203,13 +236,20 @@ export const savedReviewSchema = reviewRequest
   .omit({ expectedReviewRevision: true })
   .extend({ revision });
 export const reviewerSessionSchema = z.object({
+  teamId: reference.optional(),
+  choices: z.array(choiceSchema).optional(),
+  templateVersion: reference.optional(),
+  templateName: z.string().optional(),
   id: reference,
+  templateId: interviewTemplateId.optional(),
   timeline: z.array(
     z.object({
       id: reference,
       action: actionRequest,
       committedAt: z.number(),
       releasedArtifactIds: z.array(reference),
+      prompt: z.string().optional(),
+      visibleArtifactIds: z.array(reference).optional(),
     }),
   ),
   artifacts: z.array(artifactSchema),
