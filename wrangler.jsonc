@@ -12,10 +12,12 @@
     "enabled": true,
     "logs": { "invocation_logs": false },
   },
+  "placement": { "mode": "smart" },
   "env": {
     "production": {
       "name": "through-production",
       "workers_dev": false,
+      "placement": { "mode": "off" },
     },
   },
 }
