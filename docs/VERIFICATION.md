@@ -64,8 +64,43 @@ On December 17, 2026, all three authenticated journeys passed against the local 
 
 The authenticated browser test used the local OpenNext Worker, local Convex, and three synthetic Clerk identities. It created a team, edited and previewed a support assessment, published it, denied workspace access to an outsider, and issued a candidate link. The candidate submitted and reloaded their work. The owner saved an evidence-linked rating and downloaded a JSON export containing the saved rating and assessment name.
 
-The 19 domain, Convex, and HTTP tests include a two-team isolation case. It covers verified reviewer enrollment, membership revocation, cross-team template and review requests, invalidation of a replaced link, and preservation of the version on an older invitation. The five default browser checks, format, lint, type checking, OpenNext build, 31-script public bundle scan, and source scan passed. Hosted staging verification is pending for this workflow.
+The 19 domain, Convex, and HTTP tests include a two-team isolation case. It covers verified reviewer enrollment, membership revocation, cross-team template and review requests, invalidation of a replaced link, and preservation of the version on an older invitation. The five default browser checks, format, lint, type checking, OpenNext build, 31-script public bundle scan, and source scan passed. See the [hosted hiring-team release](#hosted-hiring-team-release) for staging verification.
 
 The three existing authenticated checkout and support journeys passed against the updated Worker. The checkout pause journey passed on a separate rerun after the harness was updated to wait for Clerk's same-URL redirects. Dependency audit, workflow lint, and the Git history secret scan also passed.
 
 The Convex suite also exercises requests from the original checkout Worker. It verifies that legacy checkout attempts stay available and that a checkout-only caller cannot redeem a newer invitation, open its review, or commit a turn to a newer attempt.
+
+## Hosted hiring-team release
+
+On December 17, 2026, the protected staging workflow deployed main commit `4efc33b739c3ea5d962bedfd234cc57f53063fe7` to Convex `quiet-ibis-582` and Cloudflare Worker version `d302ff6b-3b85-4f44-a2d5-880942e9262e`. The hosted health probe passed. The authenticated Chromium journey passed from team creation and assessment publishing through candidate submission, evidence-linked review, and JSON export. It also denied an outside account access to the workspace. The first run timed out while loading the newly created team. The rerun used a longer browser assertion window. [Staging deployment](https://github.com/AIZEN-Hado/THROUGH/actions/runs/50093739466)
+
+A second team with a different synthetic owner completed the same hosted journey. The second account's original reviewer access was restored after the check. The hosted API returned HTTP 401 for anonymous workspace access and HTTP 403 for a cross-origin write. The health response included the private cache and nonce CSP headers.
+
+The rollback rehearsal switched staging to the previous checkout Worker, `bcb060b3-dfb1-435c-a463-a7279e1d11bb`, while keeping the new Convex deployment. Health and a signed-in checkout review returned HTTP 200. The checkout Worker returned HTTP 404 for the team review. Restoring `d302ff6b-3b85-4f44-a2d5-880942e9262e` returned both health and the team review to HTTP 200. The saved review matched its pre-rollback value, and the restored Worker serves 100% of staging traffic.
+
+## Staging latency baseline
+
+On December 17, 2026, a bounded run against the hosted Worker and isolated Convex deployment `quiet-ibis-582` used one synthetic reviewer and one synthetic candidate across five support assessments. The staging health probe from the same runner reached Cloudflare edge `MRS`. The run issued and redeemed five invitations, submitted 20 turns in groups of up to three simultaneous requests, and saved and reloaded five evidence-linked reviews. Measurements are elapsed client request times including the response body. Percentiles use the nearest rank.
+
+| Operation                        | Samples |     p50 |     p95 | Provisional p95 target |
+| -------------------------------- | ------: | ------: | ------: | ---------------------: |
+| Worker candidate session read    |      40 | 1033 ms | 2148 ms |                 500 ms |
+| Worker candidate action commit   |      20 |  697 ms | 2054 ms |                 800 ms |
+| Worker reviewer detail read      |      10 | 1025 ms | 6764 ms |                        |
+| Worker review save               |       5 | 1429 ms | 1845 ms |                        |
+| Direct authenticated Convex read |      25 |  401 ms |  530 ms |                        |
+
+The run recorded zero unexpected HTTP results across 89 Worker requests and 25 direct Convex requests. Replaying the final action returned its existing receipt, a stale action returned HTTP 409, and all five reviewer timelines matched the four distinct receipts committed for their session. The five sessions shared one candidate's write budget. This baseline leaves the 100-active-session test and the target-geography test open. The Worker read and commit times exceeded both provisional targets. The direct reads used a previously minted Convex JWT, while Worker requests included per-request Clerk authentication, token exchange, and the Worker-to-Convex request. Measure those phases separately before attributing the difference to one service.
+
+## Staging request phase profile
+
+On December 18, 2026, a synthetic candidate authenticated in Chromium and read a completed staging assessment 12 times. The same runner separately executed the installed Clerk SDK authentication and token exchange and the authenticated Convex SDK query with fresh clients. The first setup attempt failed to obtain a Clerk testing token. A successful provider probe preceded the completed rerun.
+
+| Operation                    | Samples |    p50 |     p95 |
+| ---------------------------- | ------: | -----: | ------: |
+| Clerk session authentication |      12 |   3 ms | 1021 ms |
+| Clerk Convex JWT exchange    |      12 | 589 ms |  664 ms |
+| Authenticated Convex query   |      12 | 410 ms | 1227 ms |
+| Hosted Worker candidate read |      12 | 614 ms |  824 ms |
+
+The separate SDK calls measure the runner's network path. The hosted Worker read measures the deployed network path, so the SDK phases cannot be added to attribute the Worker's delay. The token exchange is a material cost in the runner measurements. Worker read latency remained above the 500 ms provisional target. The next staging release adds phase timings to successful authenticated API responses and enables a Smart Placement experiment to measure the Worker-to-provider path. The 100-active-session gate remains open.

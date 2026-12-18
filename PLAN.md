@@ -24,7 +24,11 @@ The first increment passed local release checks and all three authenticated Open
 
 ## Hiring-team workflow
 
-Teams can grant reviewer access, publish immutable assessment versions, issue and replace candidate links, follow submissions, and download evidence-linked reviews. The local authenticated Worker journey passed from team creation to export. Hosted verification and the production readiness gates remain open. Invitation links are shared by the issuer.
+Teams can grant reviewer access, publish immutable assessment versions, issue and replace candidate links, follow submissions, and download evidence-linked reviews. The authenticated Worker journey passed from team creation to export both locally and on Cloudflare staging. The production readiness gates remain open. See the [hosted verification record](docs/VERIFICATION.md#hosted-hiring-team-release). Invitation links are shared by the issuer.
+
+The five-session staging baseline preserved all 20 commits and five reviews. Candidate read and commit latency exceeded the provisional p95 targets. The 100-active-session capacity test remains open. See the [latency measurements](docs/VERIFICATION.md#staging-latency-baseline).
+
+The subsequent phase profile measured the Clerk token exchange at 589 ms median from the runner, with a hosted Worker read p95 of 824 ms. Request timing and staging Smart Placement are prepared for the next measured release; the deployment and production latency gate remain open. See the [phase profile](docs/VERIFICATION.md#staging-request-phase-profile).
 
 ## Release checkpoint
 

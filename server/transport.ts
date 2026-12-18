@@ -15,6 +15,7 @@ export async function withClient<T>(
     const settings = clerkSettings();
     if (!settings) return respond(failure("UNAUTHENTICATED"));
     const { origin, ...credentials } = settings;
+    const started = performance.now();
     const clerk = createClerkClient({
       ...credentials,
       telemetry: { disabled: true },
@@ -23,11 +24,13 @@ export async function withClient<T>(
       acceptsToken: "session_token",
       authorizedParties: [origin],
     });
+    const verified = performance.now();
     const session = state.toAuth();
     const token = session?.userId
       ? await session.getToken({ template: "convex" })
       : null;
     if (!token) return respond(failure("UNAUTHENTICATED"));
+    const exchanged = performance.now();
     const endpoint = convexOrigin();
     if (!endpoint) return respond(failure("UNAVAILABLE"));
     operation = "convex";
@@ -36,7 +39,20 @@ export async function withClient<T>(
       logger: false,
       auth: token,
     });
-    return respond(await invoke(client), status);
+    const result = await invoke(client);
+    const completed = performance.now();
+    const response = respond(result, status);
+    if (result.ok) {
+      response.headers.set(
+        "Server-Timing",
+        [
+          `clerk_auth;dur=${Math.round(verified - started)}`,
+          `clerk_token;dur=${Math.round(exchanged - verified)}`,
+          `convex;dur=${Math.round(completed - exchanged)}`,
+        ].join(", "),
+      );
+    }
+    return response;
   } catch {
     console.error("through_request_failed", {
       requestId: crypto.randomUUID(),

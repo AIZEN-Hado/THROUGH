@@ -65,6 +65,8 @@ flowchart LR
 
 The shared contract imports only Zod. The scenario and transition rules are pure. Convex adapters own storage, authorization, rate limits and transactional commits. The HTTP adapter authenticates the incoming request with Clerk, obtains a Convex JWT, streams bounded JSON, and maps safe errors. UI calls HTTP using shared view types. Inner layers have no imports from HTTP or UI.
 
+Successful authenticated HTTP adapter responses carry `Server-Timing` durations for Clerk authentication, token exchange, and the Convex operation. Error responses omit phase timings. Measurements contain elapsed milliseconds only.
+
 The pilot uses prepared authored examples in place of code execution. Verification and reviewer-only fixtures stay server-side. The audio route returns a private, generic 404 while narration is disabled. An invite URL uses a fragment so the initial request carries no token. The browser keeps it in same-tab session storage across sign-in and clears it after redemption.
 
 Failed writes use 403 for rejected origins, 413 for body size, 415 for content type, and 429 for exhausted write budgets. Transport failures use 503. Reviewer lists are bounded to 50 recent assignments for the pilot. Action and review evidence sets are bounded by the single fixture and its committed events.
